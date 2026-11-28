@@ -1,25 +1,92 @@
-import * as React from 'react';
-import { ArrowUp, Backpack, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import {
+  ChatComposer,
+  type ProviderOptionView,
+} from '@/features/chat/components/ChatComposer';
+import {
+  ChatMessageList,
+  type ChatMessageView,
+} from '@/features/chat/components/ChatMessageList';
+import {
+  ChatWelcomeScreen,
+  type PromptSuggestionView,
+} from '@/features/chat/components/ChatWelcomeScreen';
 
-interface ChatPanelProps {
-  inspectorOpen: boolean;
-  onToggleInspector: () => void;
+export interface TurnOptionView {
+  readonly id: string;
+  readonly label: string;
 }
 
-export function ChatPanel({ inspectorOpen, onToggleInspector }: ChatPanelProps) {
-  const [draft, setDraft] = React.useState('');
+interface ChatPanelProps {
+  sessionTitle?: string;
+  messages?: readonly ChatMessageView[];
+  suggestions?: readonly PromptSuggestionView[];
+  turns?: readonly TurnOptionView[];
+  selectedTurnId?: string | null;
+  providers?: readonly ProviderOptionView[];
+  selectedProviderId?: string;
+  tokenBudget?: number | null;
+  isConnected?: boolean;
+  isSending?: boolean;
+  inspectorOpen: boolean;
+  onToggleInspector: () => void;
+  onSelectTurn?: (turnId: string) => void;
+  onChangeProvider?: (providerId: string) => void;
+  onSendMessage?: (message: string) => void | Promise<void>;
+}
 
-  const handleSubmit = (event: React.SyntheticEvent<HTMLFormElement>) => {
-    event.preventDefault();
-  };
-
+export function ChatPanel({
+  sessionTitle = 'Chat',
+  messages = [],
+  suggestions = [],
+  turns = [],
+  selectedTurnId = null,
+  providers = [],
+  selectedProviderId,
+  tokenBudget = null,
+  isConnected = false,
+  isSending = false,
+  inspectorOpen,
+  onToggleInspector,
+  onSelectTurn,
+  onChangeProvider,
+  onSendMessage,
+}: ChatPanelProps) {
   return (
     <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      {/* Cabecera */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 px-5">
-        <h1 className="truncate text-sm font-semibold text-foreground">Chat</h1>
+      {/* Cabecera superior con selector de turno activo y toggle de inspector */}
+      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 px-5 pl-14 lg:pl-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <h1 className="truncate text-sm font-semibold text-foreground">{sessionTitle}</h1>
+
+          {turns.length > 0 && onSelectTurn && (
+            <Select
+              value={selectedTurnId ?? undefined}
+              onValueChange={onSelectTurn}
+            >
+              <SelectTrigger className="h-7 w-36 text-xs" aria-label="Selector de turno activo">
+                <SelectValue placeholder="Turno activo" />
+              </SelectTrigger>
+              <SelectContent>
+                {turns.map((turn) => (
+                  <SelectItem key={turn.id} value={turn.id}>
+                    {turn.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
 
         <Button
           variant="ghost"
@@ -41,54 +108,34 @@ export function ChatPanel({ inspectorOpen, onToggleInspector }: ChatPanelProps) 
         </Button>
       </header>
 
-      {/* Estado vacio */}
-      <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
-        <div className="flex items-center justify-center gap-3">
-          <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Empaca tu contexto con
-          </h2>
-          <span className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-1.5 text-2xl font-bold text-white shadow-xs sm:text-3xl">
-            <Backpack className="size-6" />
-            MOCHILA
-          </span>
-        </div>
-
-        <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-          Interfaz lista para conectarse al backend de MOCHILA. Aqui se mostrara la conversacion y
-          los pasos de seleccion de memoria antes de cada respuesta.
-        </p>
-      </div>
-
-      {/* Composer */}
-      <div className="shrink-0 border-t border-border/70 bg-background px-5 py-3.5">
-        <form
-          onSubmit={handleSubmit}
-          className="mx-auto max-w-3xl rounded-2xl border border-border bg-background p-2.5 shadow-xs focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100"
-        >
-          <textarea
-            rows={2}
-            value={draft}
-            onChange={(e) => setDraft(e.target.value)}
-            placeholder="Escribe una pregunta... (pendiente de conectar al backend)"
-            className="w-full resize-none bg-transparent px-2 py-1 text-sm text-foreground placeholder:text-muted-foreground outline-none"
+      {/* Area central: bienvenida o conversacion */}
+      <ScrollArea className="flex-1">
+        {messages.length === 0 ? (
+          <ChatWelcomeScreen
+            suggestions={suggestions}
+            disabled={!isConnected || isSending}
+            onSelectSuggestion={onSendMessage}
           />
+        ) : (
+          <ChatMessageList
+            messages={messages}
+            selectedTurnId={selectedTurnId}
+            isSending={isSending}
+            onSelectTurn={onSelectTurn}
+          />
+        )}
+      </ScrollArea>
 
-          <div className="mt-2 flex items-center justify-between gap-2 px-1">
-            <span className="text-[11px] text-muted-foreground">
-              Backend pendiente de integracion
-            </span>
-            <Button
-              type="submit"
-              size="icon"
-              disabled
-              className="size-8 rounded-xl"
-              aria-label="Enviar pregunta"
-            >
-              <ArrowUp className="size-4" />
-            </Button>
-          </div>
-        </form>
-      </div>
+      {/* Composer inferior */}
+      <ChatComposer
+        disabled={!isConnected}
+        isSending={isSending}
+        tokenBudget={tokenBudget}
+        providers={providers}
+        selectedProviderId={selectedProviderId}
+        onChangeProvider={onChangeProvider}
+        onSend={onSendMessage}
+      />
     </section>
   );
 }

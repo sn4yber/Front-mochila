@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { GitCompareArrows, Menu, X } from 'lucide-react';
+import { AlertCircle, GitCompareArrows, Menu, RefreshCw, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -12,7 +12,16 @@ import {
   type WorkspaceSection,
 } from '@/features/workspace/components/AppSidebar';
 
-export function MochilaWorkspace() {
+interface MochilaWorkspaceProps {
+  /** Banner opcional para errores de red o fallback en Etapa 2 */
+  errorMessage?: string | null;
+  onRetryConnection?: () => void;
+}
+
+export function MochilaWorkspace({
+  errorMessage = null,
+  onRetryConnection,
+}: MochilaWorkspaceProps) {
   const [activeSection, setActiveSection] = React.useState<WorkspaceSection>('chat');
   const [inspectorOpen, setInspectorOpen] = React.useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
@@ -20,16 +29,28 @@ export function MochilaWorkspace() {
   return (
     <TooltipProvider>
       <div className="relative flex h-screen w-screen overflow-hidden bg-background text-foreground">
+        {/* Boton de menu movil */}
         <Button
           variant="outline"
           size="icon"
           className="fixed top-3 left-3 z-40 size-8 lg:hidden"
           onClick={() => setMobileMenuOpen((prev) => !prev)}
-          aria-label="Abrir menu lateral"
+          aria-label={mobileMenuOpen ? 'Cerrar menu lateral' : 'Abrir menu lateral'}
         >
           {mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
         </Button>
 
+        {/* Backdrop movil */}
+        {mobileMenuOpen && (
+          <button
+            type="button"
+            aria-label="Cerrar menu"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-20 bg-black/30 backdrop-blur-[1px] lg:hidden"
+          />
+        )}
+
+        {/* Columna izquierda: Sidebar */}
         <div
           className={`${
             mobileMenuOpen ? 'fixed inset-y-0 left-0 z-30 shadow-xl' : 'hidden'
@@ -44,7 +65,31 @@ export function MochilaWorkspace() {
           />
         </div>
 
+        {/* Columna central */}
         <main className="flex min-w-0 flex-1 flex-col">
+          {errorMessage && (
+            <div
+              role="alert"
+              className="flex items-center justify-between gap-3 border-b border-destructive/20 bg-destructive/10 px-4 py-2 text-xs text-destructive"
+            >
+              <div className="flex items-center gap-2">
+                <AlertCircle className="size-3.5 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+              {onRetryConnection && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 gap-1 px-2 text-xs text-destructive hover:bg-destructive/10"
+                  onClick={onRetryConnection}
+                >
+                  <RefreshCw className="size-3" />
+                  Reintentar
+                </Button>
+              )}
+            </div>
+          )}
+
           {activeSection === 'chat' && (
             <ChatPanel
               inspectorOpen={inspectorOpen}
@@ -56,7 +101,7 @@ export function MochilaWorkspace() {
 
           {activeSection === 'compare' && (
             <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-              <header className="flex h-14 shrink-0 items-center border-b border-border/80 px-6">
+              <header className="flex h-14 shrink-0 items-center border-b border-border/80 px-6 pl-14 lg:pl-6">
                 <h1 className="text-sm font-semibold tracking-tight text-foreground">
                   Comparador Top-K vs MOCHILA
                 </h1>
@@ -71,8 +116,7 @@ export function MochilaWorkspace() {
                       Comparador pendiente de backend
                     </p>
                     <p className="text-xs leading-relaxed text-muted-foreground">
-                      Aqui se compararan los resultados y metricas de Top-K frente a MOCHILA usando
-                      los contratos reales del backend.
+                      Espacio reservado para la comparativa de metricas Top-K frente a MOCHILA.
                     </p>
                   </CardContent>
                 </Card>
@@ -81,6 +125,7 @@ export function MochilaWorkspace() {
           )}
         </main>
 
+        {/* Columna derecha: Inspector (espacio Dev 2) */}
         {activeSection === 'chat' && inspectorOpen && (
           <div className="hidden h-full md:block">
             <TokenInspectorPanel />
