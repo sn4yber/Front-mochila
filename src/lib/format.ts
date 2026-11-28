@@ -31,6 +31,6 @@ export function describeTokenDifference(saved: number, percent: number): string 
   if (saved === 0) return 'Las dos usan los mismos tokens';
   const amount = formatTokens(Math.abs(saved));
   return saved > 0
-    ? `Mochila ahorra ${amount} (${formatPercent(percent)})`
-    : `Mochila usa ${amount} más (${formatPercent(percent)})`;
+    ? `MEMO ahorra ${amount} (${formatPercent(percent)})`
+    : `MEMO usa ${amount} más (${formatPercent(percent)})`;
 }

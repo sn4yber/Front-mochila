@@ -52,8 +52,17 @@ interface AppSidebarProps {
   className?: string;
 }
 
-const NAV: ReadonlyArray<{ id: WorkspaceSection; label: string; icon: typeof MessageSquare }> = [
-  { id: 'chat', label: 'Chat', icon: MessageSquare },
+const GENERAL_NAV: ReadonlyArray<{
+  id: WorkspaceSection;
+  label: string;
+  icon: typeof MessageSquare;
+}> = [{ id: 'chat', label: 'Chat', icon: MessageSquare }];
+
+const SPECIFIC_NAV: ReadonlyArray<{
+  id: WorkspaceSection;
+  label: string;
+  icon: typeof MessageSquare;
+}> = [
   { id: 'archive', label: 'Armario', icon: Archive },
   { id: 'compare', label: 'Comparar', icon: GitCompareArrows },
   { id: 'context', label: 'Compresor', icon: FileText },
@@ -90,8 +99,8 @@ export function AppSidebar({
       <div className="flex items-center gap-3 px-4 pt-4 pb-3 pr-14 lg:pr-3">
         <MemoLogo />
         <div className="min-w-0 flex-1">
-          <p className="text-title font-semibold">Memo</p>
-          <p className="text-caption text-muted-foreground">Lleva solo lo importante</p>
+          <p className="text-title font-semibold">MEMO</p>
+          <p className="text-caption text-muted-foreground">Recuerda lo importante</p>
         </div>
         <Button
           variant="outline"
@@ -108,38 +117,75 @@ export function AppSidebar({
         </Button>
       </div>
 
-      <nav aria-label="Secciones" className="border-b border-border px-3 pb-3">
-        <ul className="flex flex-col gap-1">
-          {NAV.map((item) => {
-            const Icon = item.icon;
-            const isActive = activeSection === item.id;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onSelectSection(item.id)}
-                  className={cn(
-                    'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
-                    isActive
-                      ? 'bg-primary-soft text-primary'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                  )}
-                >
-                  <span className="flex items-center gap-2">
-                    <Icon className="size-4" aria-hidden="true" />
-                    {item.label}
-                  </span>
-                  {item.id === 'archive' && archivedCount !== null && (
-                    <span className="tabular" aria-label={`${archivedCount} archivados`}>
-                      {archivedCount}
+      <nav aria-label="Secciones" className="flex flex-col gap-3 border-b border-border px-3 pb-3">
+        <div className="flex flex-col gap-1">
+          <p className="px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            General
+          </p>
+          <ul className="flex flex-col gap-1">
+            {GENERAL_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onSelectSection(item.id)}
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
+                      isActive
+                        ? 'bg-primary-soft text-primary'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="size-4" aria-hidden="true" />
+                      {item.label}
                     </span>
-                  )}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <p className="px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            Herramientas específicas
+          </p>
+          <ul className="flex flex-col gap-1">
+            {SPECIFIC_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onSelectSection(item.id)}
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
+                      isActive
+                        ? 'bg-primary-soft text-primary'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="size-4" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                    {item.id === 'archive' && archivedCount !== null && (
+                      <span className="tabular" aria-label={`${archivedCount} archivados`}>
+                        {archivedCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
 
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

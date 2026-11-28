@@ -170,7 +170,7 @@ export function ChatMessageList({
           className="flex items-center gap-2 rounded-md border border-border px-4 py-3 text-caption text-muted-foreground"
         >
           <Loader2 className="size-4 motion-safe:animate-spin text-primary" aria-hidden="true" />
-          MOCHILA está seleccionando recuerdos y consultando a Gemini…
+          MEMO está eligiendo las notas relevantes y consultando a Gemini…
         </li>
       )}
 

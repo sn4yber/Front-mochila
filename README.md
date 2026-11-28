@@ -1,70 +1,69 @@
-# Memo · front-end
+# MEMO · Front-end
 
-Memo es una capa de memoria para agentes de IA. **Lleva solo lo importante.**
-La Mochila es el motor: antes de cada respuesta decide qué recuerdos entran al contexto,
-cuáles quedan fuera y cuáles se archivan sin borrarse. Los fijados forman el Pasaporte y
-siempre entran; lo archivado vive en el Armario.
+**MEMO — una memoria que recuerda lo importante y olvida lo que sobra.**
+Proyecto del **Agent Memory Hackathon (DevFest Cartagena 2026)**.
+
+Interfaz web de **MEMO** construida con **Astro + React 19 + TypeScript + Tailwind CSS v4** bajo arquitectura SOLID, conectada directamente al backend real en `https://mochila.onrender.com`.
+
+## Qué puedes hacer en la interfaz
+
+- **Chat (vista general)**: conversa con MEMO de forma natural y adjunta o arrastra documentos (**PDF, Word `.docx`, Markdown, HTML, CSV, JSON, texto o código**). La memoria, el perfil adaptativo y la compresión de mensajes largos ocurren automáticamente. En cada respuesta puedes ver los tokens reales de Gemini (`entrada`, `salida`, `razonamiento`), los cambios de memoria, el perfil adaptado y la traza de selección.
+- **Inspector lateral**: muestra los tokens reales del turno, qué notas entraron y cuáles quedaron fuera (con motivo: `irrelevante`, `redundante`, `presupuesto`, `archivado`), acciones rápidas para **fijar** (Pasaporte), **archivar** (Armario) o **restaurar**, comparación bajo demanda del turno y un **grafo de similitud** entre tus recuerdos reales.
+- **Armario (herramienta específica)**: consulta, busca, restaura o fija los recuerdos archivados sin borrarlos.
+- **Comparar (herramienta específica)**: ejecuta `POST /api/comparar` bajo demanda para comparar **Sin MEMO** frente a **Con MEMO** con las respuestas y tokens reales de Gemini más el `%` de ahorro en entrada.
+- **Compresor (herramienta específica)**: carga o arrastra un documento largo (hasta `15 MB` / `100.000` caracteres), ajusta el presupuesto (`20` a `20.000` tokens) y ejecuta `POST /api/comprimir` (local, 0 tokens de IA) para ver los puntajes **TextRank + BM25 + MMR** frase por frase, o `POST /api/preguntar` para comparar **Texto completo vs Comprimido** en Gemini.
+- **Sidebar**: muestra el modelo activo, el presupuesto de memoria del servidor, el **Perfil adaptativo** deducido por la IA, el **Pasaporte** (notas fijadas) y el botón **Reiniciar memoria** (`DELETE /api/memoria`).
 
 ## Cómo correrlo
 
 ```bash
 npm install
 npm run dev        # http://localhost:4321
-npm run build
-npx tsc --noEmit -p .
+npm run check      # verificación de tipos (astro check)
+npm run build      # build estático en dist/
 ```
 
-Variables (todas opcionales):
+Variable de entorno opcional (`.env` o `.env.local`):
 
-| Variable | Valores | Para qué |
+| Variable | Por defecto | Para qué |
 |---|---|---|
-| `PUBLIC_DATA_SOURCE` | `mock` (por defecto) · `api` | Elige el repositorio de la Mochila. `api` queda reservado para `HttpMochilaRepository`. |
-| `PUBLIC_API_URL` | URL | Base del backend. |
+| `PUBLIC_API_URL` | `https://mochila.onrender.com` | URL base del backend de MEMO (útil para apuntar a `http://127.0.0.1:3000` en desarrollo local). |
 
-Nunca pongas la llave de la API de Google en el front ni en este repo: es público. La medición
-de tokens con `countTokens` vive solo en el backend.
+> Nunca pongas la llave `GEMINI_API_KEY` en este repositorio: el frontend es público y todas las llamadas a Gemini viven en el backend.
+
+## Contratos HTTP integrados
+
+| Método y ruta | Uso en el frontend |
+|---|---|
+| `GET /api/estado` | Carga inicial y sincronización de `modelo`, `presupuesto`, `perfil` y `memorias`. |
+| `POST /api/chat` | Envío de mensajes (máx. `20.000` chars) con respuesta, tokens reales, selección, cambios, compresión y perfil. |
+| `POST /api/comparar` | Comparación bajo demanda **Sin MEMO** vs **Con MEMO** en el Comparador y el Inspector. |
+| `POST /api/memoria/:id/fijar` | Alterna `fijado` (Pasaporte). |
+| `POST /api/memoria/:id/olvidar` | Archiva un recuerdo sin borrarlo (Armario). |
+| `POST /api/memoria/:id/recuperar` | Restaura un recuerdo del Armario. |
+| `DELETE /api/memoria` | Reinicia todos los recuerdos, el perfil adaptativo y el historial reciente. |
+| `POST /api/comprimir` | Compresión local (`0` tokens de IA) con TextRank + BM25 + MMR. |
+| `POST /api/preguntar` | Comparativa con Gemini entre texto completo y contexto comprimido. |
 
 ## Arquitectura
 
-```
+```text
 src/
-  domain/entities         Memory (contrato congelado), Corpus, PackingResult, ComparisonResult, MemoryOverrides
-  domain/repositories     MochilaRepository (puerto)
-  application/use-cases   Métricas Top-K contra Mochila, descartes por motivo, traza de 5 pasos, respuesta sin modelo
-  application/dto         ChatTurn
-  infrastructure/repositories
-    mock-mochila.repository.ts   Datos de ejemplo calculados (selección, Top-K y grafo)
-    mock/                        Corpus de ejemplo, puntaje local y grafo determinista
-  core/di/container.ts    Registro del repositorio según PUBLIC_DATA_SOURCE
-  hooks/use-mochila.ts    Corpus, turnos, presupuesto, overrides y errores
-  features/               chat · inspector · compare · archive · workspace
+  domain/
+    entities/           Memory, PackingResult, ApiTokens, BackendComparison, ContextCompressionResult
+    repositories/       MochilaRepository y ContextCompressorRepository (puertos segregados ISP)
+  application/
+    dto/                ChatTurn
+    use-cases/          Métricas reales de comparación, grupos de descarte, traza y grafo de recuerdos
+  infrastructure/
+    http/               FetchHttpClient (parseo de errores JSON y manejo de red/cold start)
+    mappers/            MochilaApiMapper (transformación pura API -> Dominio)
+    repositories/       HttpMochilaRepository, HttpContextCompressorRepository
+    files/              document-text-extractor.ts (lectura de PDF, DOCX, HTML, MD, CSV, JSON y código)
+  core/di/container.ts  Inyección de dependencias con PUBLIC_API_URL
+  hooks/                useMochila, useContextCompressor, useTheme, useMediaQuery
+  features/             chat · inspector · compare · archive · context · workspace
 ```
-
-## Regla de honestidad de los datos de ejemplo
-
-- Todos los números de ejemplo salen de un cálculo en `infrastructure/repositories/mock`; ninguno está escrito a mano.
-- Puntaje local = proporción de términos de la pregunta presentes en el recuerdo (sin palabras vacías ni acentos, raíz de 5 letras). **No es BM25.** Puntaje de Mochila = 0.6 × local + 0.4 × importancia.
-- Mientras `dataSource` sea `example`, la interfaz muestra el sello «Datos de ejemplo» y la fuente de tokens dice «estimado». Los tokens de salida dicen «Sin medir».
-- En «Datos reales» no se muestra ningún número hasta que el núcleo esté conectado.
-- TextRank y MMR por recuerdo no existen en el contrato: llegan con el núcleo.
-
-## Contrato y lo que falta del backend
-
-`Memory`: `id, text, source, timestamp (ISO), tokens, pinned, bm25, rank, status ('in' | 'out' | 'archived'), reason`.
-
-Prefijos de `reason` que la interfaz clasifica: `Fijado:`, `Seleccionado:` (extensión propuesta, falta acordarla),
-`Repite a`, `Bajo presupuesto:`, `Ruido:`, `Archivado:`.
-
-Eventos SSE previstos para `HttpMochilaRepository` (no implementado hasta que Jorman y Santiago confirmen el formato):
-`crawl.page {url, status, robots}`, `memory.created (Memory)`, `index.done {pages, fragments, terms}`,
-`mochila.selected {question, budget, memories}`, `tokens.measured {question, without: {tokens}, with: {tokens}, source}`, `error {message}`.
-
-Campos que la interfaz usa y hoy **no** están en el contrato:
-
-1. Respuesta esperada por pregunta (`expected: string[]`) para calcular la exactitud.
-2. Aristas (`source, target, weight`) y posiciones (`x, y`) del grafo, más importancia y comunidad por nodo.
-3. Los prefijos de `reason` como convención acordada (incluido `Seleccionado:`).
-4. El total de tokens medido con la API de Google, con su fuente (`gemini-countTokens`), con y sin Mochila.
 
 ## Licencias de terceros
 
@@ -73,8 +72,7 @@ Campos que la interfaz usa y hoy **no** están en el contrato:
 | [Inter](https://rsms.me/inter/) (Google Fonts) | SIL Open Font License 1.1 | Tipografía |
 | [Lucide](https://lucide.dev) | ISC | Íconos |
 | [Radix UI](https://www.radix-ui.com) | MIT | Primitivas accesibles (diálogo, pestañas, select) |
-| [shadcn/ui](https://ui.shadcn.com) | MIT | Base de los componentes de `components/ui` |
-| [tw-animate-css](https://github.com/Wombosi/tw-animate-css) | MIT | Clases de entrada y salida |
-
-El grafo usa una simulación de fuerzas propia basada en el algoritmo publicado de Fruchterman y Reingold
-(1991) y propagación de etiquetas; no se copió código de terceros.
+| [shadcn/ui](https://ui.shadcn.com) | MIT | Base de componentes en `components/ui` |
+| [tw-animate-css](https://github.com/Wombosi/tw-animate-css) | MIT | Animaciones |
+| [pdf.js (`pdfjs-dist`)](https://mozilla.github.io/pdf.js/) | Apache-2.0 | Extracción local de texto de archivos PDF en el navegador (carga diferida) |
+| [mammoth](https://github.com/mwilliamson/mammoth.js) | BSD-2-Clause | Extracción local de texto de documentos Word `.docx` en el navegador (carga diferida) |

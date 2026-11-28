@@ -31,19 +31,28 @@ const TITLE_ID: Record<WorkspaceSection, string> = {
   context: 'titulo-compresor',
 };
 
+const SECTION_PATH: Record<WorkspaceSection, string> = {
+  chat: '/',
+  archive: '/armario',
+  compare: '/comparar',
+  context: '/contexto',
+};
+
 interface MochilaWorkspaceProps {
+  initialSection?: WorkspaceSection;
   repository?: MochilaRepository;
   compressorRepository?: ContextCompressorRepository;
 }
 
 export function MochilaWorkspace({
+  initialSection = 'chat',
   repository = container.mochilaRepository,
   compressorRepository = container.contextCompressorRepository,
 }: MochilaWorkspaceProps) {
   const mochila = useMochila(repository);
   const compressor = useContextCompressor(compressorRepository);
 
-  const [section, setSection] = React.useState<WorkspaceSection>('chat');
+  const [section, setSection] = React.useState<WorkspaceSection>(initialSection);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [wideInspectorOpen, setWideInspectorOpen] = React.useState(true);
   const [narrowInspectorOpen, setNarrowInspectorOpen] = React.useState(false);
@@ -72,6 +81,9 @@ export function MochilaWorkspace({
   const goTo = (next: WorkspaceSection) => {
     setSection(next);
     setMenuOpen(false);
+    if (typeof window !== 'undefined' && window.location.pathname !== SECTION_PATH[next]) {
+      window.history.replaceState(null, '', SECTION_PATH[next]);
+    }
   };
 
   const toggleInspector = () => {
@@ -117,8 +129,8 @@ export function MochilaWorkspace({
           trace: {
             summary:
               summary.inCount === 0
-                ? 'Sin recuerdos empacados en este turno'
-                : `La Mochila empacó ${plural(summary.inCount, 'recuerdo', 'recuerdos')} · ~${turn.packing.usedTokens} de ${turn.packing.budget} tokens`,
+                ? 'Sin notas empacadas en este turno'
+                : `MEMO llevó ${plural(summary.inCount, 'nota', 'notas')} · ~${turn.packing.usedTokens} de ${turn.packing.budget} tokens`,
             steps: buildPackingTrace(turn.packing),
           },
         };
@@ -235,6 +247,7 @@ export function MochilaWorkspace({
               onSelectTurn={mochila.selectTurn}
               onInspectTurn={inspectTurn}
               onCompareTurn={handleCompareTurn}
+              onNavigateSection={goTo}
               onSendMessage={mochila.ask}
               onRetry={() => void mochila.refreshState()}
             />

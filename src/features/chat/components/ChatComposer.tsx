@@ -25,7 +25,7 @@ export function ChatComposer({
   disabled = false,
   isSending = false,
   tokenBudget = null,
-  placeholder = 'Escribe un mensaje o adjunta un PDF, Word (.docx) o archivo de texto…',
+  placeholder = 'Escribe un mensaje o adjunta un archivo…',
   onSend,
 }: ChatComposerProps) {
   const [draft, setDraft] = React.useState('');
@@ -213,10 +213,10 @@ export function ChatComposer({
           {overLimit
             ? `Supera el límite de ${formatNumber(MAX_CHAT_CHARS)} caracteres.`
             : willCompress
-              ? 'Mensaje largo: el servidor lo comprimirá con TextRank + MMR antes de enviarlo a Gemini.'
+              ? 'Texto largo: se comprimirá automáticamente antes de enviarlo.'
               : tokenBudget !== null
-                ? `Presupuesto de memoria: ${formatTokens(tokenBudget)} · Adjunta o arrastra PDF, DOCX o texto.`
-                : 'Conectado al núcleo de MOCHILA.'}
+                ? `Chat general · Memoria: ${formatTokens(tokenBudget)}. Para control detallado usa Armario, Comparar o Compresor.`
+                : 'Chat general conectado a MEMO.'}
         </span>
         {totalChars > 0 && (
           <span className={cn('tabular', overLimit && 'font-semibold text-destructive')}>

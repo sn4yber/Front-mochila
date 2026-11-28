@@ -154,13 +154,13 @@ export function ComparisonView({ comparison, headingLevel = 'h3' }: ComparisonVi
 
       <dl className="grid grid-cols-1 gap-3 @md:grid-cols-3">
         <div className="rounded-md border border-border p-3">
-          <dt className="text-caption text-muted-foreground">Entrada sin Mochila</dt>
+          <dt className="text-caption text-muted-foreground">Entrada sin MEMO</dt>
           <dd className="text-heading font-semibold tabular">
             {formatTokens(metrics.withoutInput)}
           </dd>
         </div>
         <div className="rounded-md border border-primary p-3">
-          <dt className="text-caption text-muted-foreground">Entrada con Mochila</dt>
+          <dt className="text-caption text-muted-foreground">Entrada con MEMO</dt>
           <dd className="text-heading font-semibold tabular">{formatTokens(metrics.withInput)}</dd>
         </div>
         <div className="rounded-md border border-border p-3">
@@ -175,7 +175,7 @@ export function ComparisonView({ comparison, headingLevel = 'h3' }: ComparisonVi
         <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-caption">
           <Scissors className="size-4 text-primary" aria-hidden="true" />
           <span>
-            El mensaje fue comprimido automáticamente antes de enviarlo con Mochila:{' '}
+            El mensaje fue comprimido automáticamente antes de enviarlo con MEMO:{' '}
             <strong className="tabular">
               {comparison.conMochila.compresion.elegidas}/{comparison.conMochila.compresion.frases}{' '}
               frases
@@ -187,24 +187,24 @@ export function ComparisonView({ comparison, headingLevel = 'h3' }: ComparisonVi
 
       <div className="grid grid-cols-1 gap-4 @xl:grid-cols-2">
         <ReplyCard
-          title="Sin Mochila"
-          subtitle="Envía todas las memorias activas sin filtro de presupuesto"
+          title="Sin MEMO"
+          subtitle="Envía todas las notas activas sin filtro ni presupuesto"
           answer={comparison.sinMochila.respuesta}
           tokens={comparison.sinMochila.tokens}
           headingAs={columnHeading}
         />
 
         <ReplyCard
-          title="Con Mochila"
-          subtitle={`Selecciona ${plural(usedMemories.length, 'recuerdo', 'recuerdos')} dentro del presupuesto (${formatTokens(comparison.conMochila.packing.budget)})`}
+          title="Con MEMO"
+          subtitle={`Selecciona ${plural(usedMemories.length, 'nota', 'notas')} dentro del presupuesto (${formatTokens(comparison.conMochila.packing.budget)})`}
           answer={comparison.conMochila.respuesta}
           tokens={comparison.conMochila.tokens}
           headingAs={columnHeading}
           highlight
           footer={
             <>
-              <MemoryMiniList title="Recuerdos usados por Mochila" items={usedMemories} />
-              <MemoryMiniList title="Descartados por Mochila" items={discardedMemories} />
+              <MemoryMiniList title="Notas usadas por MEMO" items={usedMemories} />
+              <MemoryMiniList title="Descartadas por MEMO" items={discardedMemories} />
             </>
           }
         />

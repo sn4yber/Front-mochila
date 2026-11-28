@@ -1,0 +1,11 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MochilaWorkspace } from '@/features/workspace/MochilaWorkspace';
+---
+
+<BaseLayout
+  title="MEMO · Comparador (Sin MEMO vs Con MEMO)"
+  description="Compara la misma pregunta sin MEMO y con MEMO viendo respuestas y tokens reales devueltos por Gemini."
+>
+  <MochilaWorkspace client:load initialSection="compare" />
+</BaseLayout>

@@ -12,6 +12,7 @@ import { ChatComposer } from '@/features/chat/components/ChatComposer';
 import { ChatMessageList, type ChatTurnView } from '@/features/chat/components/ChatMessageList';
 import { ChatWelcomeScreen } from '@/features/chat/components/ChatWelcomeScreen';
 import { SectionHeader } from '@/features/workspace/components/SectionHeader';
+import type { WorkspaceSection } from '@/features/workspace/components/AppSidebar';
 import type { LoadStatus } from '@/hooks/use-mochila';
 
 interface ChatPanelProps {
@@ -29,6 +30,7 @@ interface ChatPanelProps {
   onSelectTurn: (turnId: string) => void;
   onInspectTurn: (turnId: string) => void;
   onCompareTurn: (turnId: string, question: string) => void;
+  onNavigateSection: (section: WorkspaceSection) => void;
   onSendMessage: (message: string) => void | Promise<void>;
   onRetry: () => void;
 }
@@ -48,6 +50,7 @@ export function ChatPanel({
   onSelectTurn,
   onInspectTurn,
   onCompareTurn,
+  onNavigateSection,
   onSendMessage,
   onRetry,
 }: ChatPanelProps) {
@@ -72,7 +75,7 @@ export function ChatPanel({
       <SectionHeader
         title="Chat"
         titleId={titleId}
-        subtitle={modelo ? `Modelo: ${modelo}` : undefined}
+        subtitle={modelo ? `Vista general · ${modelo}` : 'Vista general'}
         onOpenMenu={onOpenMenu}
         actions={
           <>
@@ -108,7 +111,7 @@ export function ChatPanel({
           <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 px-4 py-10 sm:px-6">
             <div className="flex items-center gap-2 text-body font-semibold">
               <Loader2 className="size-5 motion-safe:animate-spin text-primary" aria-hidden="true" />
-              Conectando con el backend de MOCHILA…
+              Conectando con el servidor de MEMO…
             </div>
             <p className="max-w-prose text-caption text-muted-foreground">
               Si el servicio en Render estaba en reposo, la primera carga puede tardar unos
@@ -127,7 +130,7 @@ export function ChatPanel({
             </Button>
           </div>
         ) : turns.length === 0 ? (
-          <ChatWelcomeScreen />
+          <ChatWelcomeScreen onNavigate={onNavigateSection} />
         ) : (
           <ChatMessageList
             turns={turns}

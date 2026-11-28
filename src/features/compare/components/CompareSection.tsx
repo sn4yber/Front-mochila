@@ -58,7 +58,7 @@ export function CompareSection({
       <SectionHeader
         title="Comparador real"
         titleId={titleId}
-        subtitle="Sin Mochila frente a Con Mochila usando respuestas y tokens reales de Gemini"
+        subtitle="Sin MEMO frente a Con MEMO usando respuestas y tokens reales de Gemini"
         onOpenMenu={onOpenMenu}
       />
 
@@ -81,7 +81,7 @@ export function CompareSection({
               id="comparar-mensaje"
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
-              placeholder="Escribe una pregunta para enviarla con todas las memorias y con la selección de MOCHILA…"
+              placeholder="Escribe una pregunta para enviarla con todas las notas y con la selección de MEMO…"
               rows={3}
               disabled={!isReady || isComparing}
               maxLength={MAX_CHAT_CHARS}
@@ -90,7 +90,7 @@ export function CompareSection({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-caption text-muted-foreground">
                 Ejecuta <code>POST /api/comparar</code> bajo demanda (realiza 2 llamadas a Gemini:
-                sin Mochila y con Mochila).
+                sin MEMO y con MEMO).
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {selectedTurn && selectedTurn.question !== prompt && (

@@ -130,7 +130,7 @@ export function TokenInspectorPanel({
                 <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-4">
                   <GitCompareArrows className="size-5 text-muted-foreground" aria-hidden="true" />
                   <p className="text-body font-semibold">
-                    Comparar este turno (Sin Mochila vs Con Mochila)
+                    Comparar este turno (Sin MEMO vs Con MEMO)
                   </p>
                   <p className="text-caption text-muted-foreground">
                     Se ejecuta bajo demanda con <code>POST /api/comparar</code> para no duplicar tu
