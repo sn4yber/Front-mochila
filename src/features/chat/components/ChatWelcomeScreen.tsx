@@ -16,7 +16,7 @@ interface ChatWelcomeScreenProps {
   onSelectSuggestion?: (prompt: string) => void;
 }
 
-/** Bienvenida alineada a la izquierda: eslogan, qué hace la Mochila y 4 escenarios. */
+/** Bienvenida alineada a la izquierda: eslogan, qué hace la Mochila y escenarios si el backend los entrega. */
 export function ChatWelcomeScreen({
   suggestions = [],
   disabled = false,
@@ -25,7 +25,9 @@ export function ChatWelcomeScreen({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex max-w-prose flex-col gap-3">
-        <h2 className="text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-[1.2] font-semibold text-balance">Lleva solo lo importante.</h2>
+        <h2 className="text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-[1.2] font-semibold text-balance">
+          Lleva solo lo importante.
+        </h2>
         <p className="text-body text-muted-foreground">
           Antes de cada respuesta, la Mochila decide qué recuerdos entran al contexto, cuáles quedan
           fuera y cuáles se archivan sin borrarse. Lo que fijas en el Pasaporte entra siempre.
@@ -35,7 +37,7 @@ export function ChatWelcomeScreen({
       {suggestions.length > 0 && onSelectSuggestion ? (
         <section aria-labelledby="escenarios-titulo" className="flex flex-col gap-3">
           <h3 id="escenarios-titulo" className="text-caption font-semibold text-muted-foreground">
-            Prueba un escenario con las bases del hackathon
+            Preguntas sugeridas
           </h3>
           <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {suggestions.map((item) => (

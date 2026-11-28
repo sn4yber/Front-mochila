@@ -1,50 +1,49 @@
 import * as React from 'react';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, RefreshCw, X } from 'lucide-react';
 
-import { answerWithoutModel } from '@/application/use-cases/answer-without-model.use-case';
 import { buildPackingTrace, summarizePacking } from '@/application/use-cases/packing-trace.use-case';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { container } from '@/core/di/container';
-import type { DataSource, MochilaRepository } from '@/domain/repositories/mochila.repository';
+import type { ContextCompressorRepository } from '@/domain/repositories/context-compressor.repository';
+import type { MochilaRepository } from '@/domain/repositories/mochila.repository';
 import { ArchiveClosetView } from '@/features/archive/components/ArchiveClosetView';
 import type { ChatTurnView } from '@/features/chat/components/ChatMessageList';
 import { ChatPanel } from '@/features/chat/components/ChatPanel';
-import type { PromptSuggestionView } from '@/features/chat/components/ChatWelcomeScreen';
 import { CompareSection } from '@/features/compare/components/CompareSection';
+import { ContextCompressorView } from '@/features/context/components/ContextCompressorView';
 import {
   TokenInspectorPanel,
   type InspectorTab,
 } from '@/features/inspector/components/TokenInspectorPanel';
 import { AppSidebar, type WorkspaceSection } from '@/features/workspace/components/AppSidebar';
 import { MobileTabBar } from '@/features/workspace/components/MobileTabBar';
+import { useContextCompressor } from '@/hooks/use-context-compressor';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import { BUDGET_PRESETS, useMochila } from '@/hooks/use-mochila';
+import { useMochila } from '@/hooks/use-mochila';
 import { plural } from '@/lib/format';
-
-/** Escenarios de la bienvenida: al tocarlos se envía el texto de la pregunta. */
-const SCENARIOS: ReadonlyArray<{ questionId: string; title: string; description: string }> = [
-  { questionId: 'q1', title: 'Dato repetido', description: 'Dos recuerdos dicen lo mismo: mira cuál deja fuera la Mochila.' },
-  { questionId: 'q2', title: 'Respuesta en varios recuerdos', description: 'La respuesta necesita dos recuerdos distintos a la vez.' },
-  { questionId: 'q3', title: 'Recuerdo puente', description: 'El recuerdo útil apenas se parece a la pregunta.' },
-  { questionId: 'q4', title: 'Restricción fijada', description: 'Una regla del Pasaporte entra siempre, quepa o no.' },
-];
 
 const TITLE_ID: Record<WorkspaceSection, string> = {
   chat: 'titulo-chat',
   archive: 'titulo-armario',
   compare: 'titulo-comparador',
+  context: 'titulo-compresor',
 };
 
 interface MochilaWorkspaceProps {
   repository?: MochilaRepository;
+  compressorRepository?: ContextCompressorRepository;
 }
 
-export function MochilaWorkspace({ repository = container.mochilaRepository }: MochilaWorkspaceProps) {
+export function MochilaWorkspace({
+  repository = container.mochilaRepository,
+  compressorRepository = container.contextCompressorRepository,
+}: MochilaWorkspaceProps) {
   const mochila = useMochila(repository);
+  const compressor = useContextCompressor(compressorRepository);
+
   const [section, setSection] = React.useState<WorkspaceSection>('chat');
-  const [source, setSource] = React.useState<DataSource>(repository.dataSource);
   const [menuOpen, setMenuOpen] = React.useState(false);
   const [wideInspectorOpen, setWideInspectorOpen] = React.useState(true);
   const [narrowInspectorOpen, setNarrowInspectorOpen] = React.useState(false);
@@ -53,8 +52,6 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
   const isWide = useMediaQuery('(min-width: 1280px)', true);
   const isLarge = useMediaQuery('(min-width: 1024px)', true);
 
-  const isExample = repository.dataSource === 'example' && source === 'example';
-  const showRealNotice = source === 'real' && repository.dataSource !== 'real';
   const inspectorOpen = isWide ? wideInspectorOpen : narrowInspectorOpen;
   const lastTurn = mochila.turns.at(-1) ?? null;
 
@@ -88,15 +85,20 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
     else setNarrowInspectorOpen(true);
   };
 
-  const suggestions: PromptSuggestionView[] = React.useMemo(() => {
-    const questions = mochila.corpus?.questions ?? [];
-    return SCENARIOS.flatMap((scenario) => {
-      const question = questions.find((item) => item.id === scenario.questionId);
-      return question
-        ? [{ id: scenario.questionId, title: scenario.title, description: scenario.description, prompt: question.text }]
-        : [];
-    });
-  }, [mochila.corpus]);
+  const handleCompareTurn = (turnId: string, question: string) => {
+    const existing = mochila.turns.find((t) => t.id === turnId);
+    mochila.selectTurn(turnId);
+    setInspectorTab('compare');
+    if (isWide) setWideInspectorOpen(true);
+    else setNarrowInspectorOpen(true);
+    if (!existing?.comparison) {
+      void mochila.compareMessage(question, turnId);
+    }
+  };
+
+  const handleCompareInSection = async (message: string, attachToTurnId?: string) => {
+    await mochila.compareMessage(message, attachToTurnId);
+  };
 
   const turnViews: ChatTurnView[] = React.useMemo(
     () =>
@@ -106,11 +108,17 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
           id: turn.id,
           number: turn.number,
           question: turn.question,
-          answer: answerWithoutModel(turn.packing),
-          inputTokens: turn.packing.usedTokens,
-          outputTokens: turn.outputTokens,
+          answer: turn.answer,
+          tokens: turn.tokens,
+          changes: turn.changes,
+          compression: turn.compression,
+          profileChanged: turn.profileChanged,
+          hasComparison: turn.comparison !== null,
           trace: {
-            summary: `La Mochila empacó ${plural(summary.inCount, 'recuerdo', 'recuerdos')} · ${turn.packing.usedTokens} de ${turn.packing.budget} tokens`,
+            summary:
+              summary.inCount === 0
+                ? 'Sin recuerdos empacados en este turno'
+                : `La Mochila empacó ${plural(summary.inCount, 'recuerdo', 'recuerdos')} · ~${turn.packing.usedTokens} de ${turn.packing.budget} tokens`,
             steps: buildPackingTrace(turn.packing),
           },
         };
@@ -121,54 +129,44 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
   const sidebar = (
     <AppSidebar
       activeSection={section}
-      source={source}
-      isExample={isExample}
-      hideNumbers={showRealNotice}
-      sessions={
-        mochila.corpus
-          ? [
-              {
-                id: mochila.corpus.id,
-                title: mochila.corpus.name,
-                detail: `${plural(mochila.corpus.memories.length, 'recuerdo', 'recuerdos')} · ${plural(mochila.turns.length, 'turno', 'turnos')}`,
-              },
-            ]
-          : []
-      }
-      activeSessionId={mochila.corpus?.id ?? null}
-      passportItems={
-        showRealNotice
-          ? []
-          : mochila.passport.map((memory) => ({ id: memory.id, summary: memory.text, tokens: memory.tokens }))
-      }
-      archivedCount={showRealNotice || mochila.status !== 'ready' ? null : mochila.archived.length}
+      modelo={mochila.modelo}
+      profile={mochila.profile}
+      totalMemories={mochila.memories.length}
+      turnCount={mochila.turns.length}
+      passportItems={mochila.passport.map((memory) => ({
+        id: memory.id,
+        summary: memory.text,
+        tokens: memory.tokens,
+      }))}
+      archivedCount={mochila.status === 'ready' ? mochila.archived.length : null}
       usedTokens={lastTurn?.packing.usedTokens ?? null}
       pinnedTokens={lastTurn?.packing.pinnedTokens ?? 0}
       tokenBudget={mochila.budget}
-      budgetPresets={BUDGET_PRESETS}
       isLoading={mochila.status === 'loading'}
+      isClearing={mochila.isClearing}
       onSelectSection={goTo}
-      onChangeSource={setSource}
-      onUnpinPassportItem={(id) => mochila.setPinned(id, false)}
-      onChangeBudget={mochila.setBudget}
+      onUnpinPassportItem={(id) => void mochila.togglePin(id)}
+      onClearAll={mochila.clearAll}
     />
   );
 
   const inspector = (
     <TokenInspectorPanel
       turn={mochila.selectedTurn}
-      corpus={mochila.corpus}
-      isExample={isExample}
-      showRealNotice={showRealNotice}
-      userReference={mochila.selectedTurn ? mochila.references[mochila.selectedTurn.id] : undefined}
+      allMemories={mochila.memories}
       tab={inspectorTab}
+      isComparing={mochila.isComparing}
+      mutatingMemoryId={mochila.mutatingMemoryId}
       onTabChange={setInspectorTab}
-      onTogglePin={mochila.setPinned}
-      onSetReference={mochila.setReference}
-      onUseExample={() => setSource('example')}
+      onTogglePin={(id) => void mochila.togglePin(id)}
+      onArchive={(id) => void mochila.archive(id)}
+      onRestore={(id) => void mochila.restore(id)}
+      onCompareTurn={handleCompareTurn}
       reserveCloseSpace={!isWide}
     />
   );
+
+  const activeComparison = mochila.lastComparison ?? mochila.selectedTurn?.comparison ?? null;
 
   return (
     <TooltipProvider>
@@ -196,34 +194,49 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
                 <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
                 {mochila.error}
               </p>
-              {mochila.status === 'error' && (
-                <Button variant="ghost" size="sm" className="text-destructive" onClick={mochila.retry}>
-                  <RefreshCw className="size-4" aria-hidden="true" />
-                  Reintentar
+              <div className="flex items-center gap-1">
+                {mochila.status === 'error' && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive"
+                    onClick={() => void mochila.refreshState()}
+                  >
+                    <RefreshCw className="size-4" aria-hidden="true" />
+                    Reintentar
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-destructive"
+                  onClick={mochila.clearError}
+                  aria-label="Cerrar aviso de error"
+                >
+                  <X className="size-4" aria-hidden="true" />
                 </Button>
-              )}
+              </div>
             </div>
           )}
 
           {section === 'chat' && (
             <ChatPanel
               titleId={TITLE_ID.chat}
-              corpusName={mochila.corpus?.name}
+              modelo={mochila.modelo}
+              status={mochila.status}
               turns={turnViews}
-              suggestions={suggestions}
               selectedTurnId={mochila.selectedTurn?.id ?? null}
-              tokenBudget={showRealNotice ? null : mochila.budget}
-              isReady={mochila.status === 'ready'}
+              tokenBudget={mochila.status === 'ready' ? mochila.budget : null}
               isSending={mochila.isSending}
-              isExample={isExample}
-              showRealNotice={showRealNotice}
+              isComparing={mochila.isComparing}
               inspectorOpen={inspectorOpen}
               onOpenMenu={() => setMenuOpen(true)}
               onToggleInspector={toggleInspector}
               onSelectTurn={mochila.selectTurn}
               onInspectTurn={inspectTurn}
+              onCompareTurn={handleCompareTurn}
               onSendMessage={mochila.ask}
-              onUseExample={() => setSource('example')}
+              onRetry={() => void mochila.refreshState()}
             />
           )}
 
@@ -235,35 +248,49 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
                 content: memory.text,
                 source: memory.source,
                 tokens: memory.tokens,
-                archivedReason: memory.reason || 'Archivado: se guarda en el Armario sin borrarse',
+                archivedReason:
+                  memory.reason || 'Archivado: se guarda en el Armario sin borrarse',
               }))}
               isLoading={mochila.status === 'loading'}
-              hasTurns={mochila.turns.length > 0}
-              showRealNotice={showRealNotice}
+              mutatingMemoryId={mochila.mutatingMemoryId}
               onOpenMenu={() => setMenuOpen(true)}
-              onRestore={mochila.restore}
-              onPin={mochila.pinFromArchive}
-              onUseExample={() => setSource('example')}
+              onRestore={(id) => void mochila.restore(id)}
+              onPin={(id) => void mochila.pinFromArchive(id)}
             />
           )}
 
           {section === 'compare' && (
             <CompareSection
               titleId={TITLE_ID.compare}
-              turn={mochila.selectedTurn}
-              isExample={isExample}
-              showRealNotice={showRealNotice}
-              userReference={mochila.selectedTurn ? mochila.references[mochila.selectedTurn.id] : undefined}
+              selectedTurn={mochila.selectedTurn}
+              comparison={activeComparison}
+              isReady={mochila.status === 'ready'}
+              isComparing={mochila.isComparing}
               onOpenMenu={() => setMenuOpen(true)}
-              onSetReference={mochila.setReference}
+              onRunCompare={handleCompareInSection}
               onGoToChat={() => goTo('chat')}
-              onUseExample={() => setSource('example')}
             />
           )}
+
+          {section === 'context' && (
+            <ContextCompressorView
+              titleId={TITLE_ID.context}
+              compression={compressor.compression}
+              qaComparison={compressor.qaComparison}
+              isCompressing={compressor.isCompressing}
+              isAsking={compressor.isAsking}
+              error={compressor.error}
+              onOpenMenu={() => setMenuOpen(true)}
+              onCompress={compressor.compress}
+              onAsk={compressor.ask}
+              onReset={compressor.reset}
+            />
+          )}
+
           {!isLarge && (
             <MobileTabBar
               active={section}
-              archivedCount={showRealNotice || mochila.status !== 'ready' ? null : mochila.archived.length}
+              archivedCount={mochila.status === 'ready' ? mochila.archived.length : null}
               onSelect={goTo}
             />
           )}
@@ -278,7 +305,12 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
             )
           ) : (
             <Sheet open={narrowInspectorOpen} onOpenChange={setNarrowInspectorOpen}>
-              <SheetContent id="inspector" side="right" closeLabel="Cerrar el inspector" aria-describedby={undefined}>
+              <SheetContent
+                id="inspector"
+                side="right"
+                closeLabel="Cerrar el inspector"
+                aria-describedby={undefined}
+              >
                 <SheetTitle className="sr-only">Inspector de la Mochila</SheetTitle>
                 {inspector}
               </SheetContent>

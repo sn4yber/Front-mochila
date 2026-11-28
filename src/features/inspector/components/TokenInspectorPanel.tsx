@@ -1,10 +1,9 @@
-import { Backpack, GitCompareArrows, Network, PackageX } from 'lucide-react';
+import { Backpack, GitCompareArrows, Loader2, Network, PackageX } from 'lucide-react';
 
 import type { ChatTurn } from '@/application/dto/chat-turn.dto';
-import { RealDataNotice } from '@/components/common/RealDataNotice';
-import { SampleStamp } from '@/components/common/SampleStamp';
+import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import type { Corpus } from '@/domain/entities/corpus.entity';
+import type { Memory } from '@/domain/entities/memory.entity';
 import { ComparisonView } from '@/features/compare/components/ComparisonView';
 import { DiscardedTab } from '@/features/inspector/components/DiscardedTab';
 import { GraphTab } from '@/features/inspector/components/GraphTab';
@@ -15,36 +14,38 @@ export type InspectorTab = 'packed' | 'discarded' | 'compare' | 'graph';
 
 interface TokenInspectorPanelProps {
   turn: ChatTurn | null;
-  corpus: Corpus | null;
-  isExample: boolean;
-  /** Datos reales sin núcleo conectado: no se muestra ningún número. */
-  showRealNotice: boolean;
-  userReference?: readonly string[];
+  allMemories: readonly Memory[];
   tab: InspectorTab;
+  isComparing: boolean;
+  mutatingMemoryId?: string | null;
   onTabChange: (tab: InspectorTab) => void;
-  onTogglePin: (id: string, pinned: boolean) => void;
-  onSetReference: (turnId: string, ids: readonly string[]) => void;
-  onUseExample: () => void;
+  onTogglePin: (id: string) => void;
+  onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
+  onCompareTurn: (turnId: string, question: string) => void;
   /** Espacio para el botón de cierre cuando el panel flota encima. */
   reserveCloseSpace?: boolean;
   className?: string;
 }
 
-/** Inspector de la Mochila: Mochila, Fuera, Top-K y Grafo del turno activo. */
+/** Inspector de la Mochila: Mochila, Fuera, Comparar y Grafo del turno activo. */
 export function TokenInspectorPanel({
   turn,
-  corpus,
-  isExample,
-  showRealNotice,
-  userReference,
+  allMemories,
   tab,
+  isComparing,
+  mutatingMemoryId = null,
   onTabChange,
   onTogglePin,
-  onSetReference,
-  onUseExample,
+  onArchive,
+  onRestore,
+  onCompareTurn,
   reserveCloseSpace = false,
   className,
 }: TokenInspectorPanelProps) {
+  const graphMemories =
+    turn && turn.packing.memories.length >= 2 ? turn.packing.memories : allMemories;
+
   return (
     <aside
       aria-labelledby="inspector-titulo"
@@ -60,24 +61,17 @@ export function TokenInspectorPanel({
           <h2 id="inspector-titulo" className="truncate text-body font-semibold">
             Inspector
           </h2>
-          {turn && !showRealNotice && (
-            <p className="text-caption text-muted-foreground">Turno {turn.number}</p>
-          )}
+          {turn && <p className="text-caption text-muted-foreground">Turno {turn.number}</p>}
         </div>
-        {isExample && !showRealNotice && <SampleStamp className="min-h-11 px-3" />}
       </div>
 
-      {showRealNotice ? (
-        <div className="p-4">
-          <RealDataNotice onUseExample={onUseExample} />
-        </div>
-      ) : !turn || !corpus ? (
+      {!turn ? (
         <div className="flex flex-col gap-2 p-6">
           <Backpack className="size-6 text-muted-foreground" aria-hidden="true" />
           <p className="text-body font-semibold">Todavía no hay nada empacado</p>
           <p className="text-caption text-muted-foreground">
-            Haz una pregunta en el chat o toca un escenario. Aquí verás qué recuerdos entraron, cuáles
-            quedaron fuera y por qué.
+            Envía un mensaje en el chat. Aquí verás los tokens reales de Gemini, qué recuerdos
+            entraron, cuáles quedaron fuera y su grafo.
           </p>
         </div>
       ) : (
@@ -86,7 +80,10 @@ export function TokenInspectorPanel({
           onValueChange={(value) => onTabChange(value as InspectorTab)}
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <TabsList aria-label="Vistas del inspector" className="shrink-0 border-b border-border px-3 py-2">
+          <TabsList
+            aria-label="Vistas del inspector"
+            className="shrink-0 border-b border-border px-3 py-2"
+          >
             <TabsTrigger value="packed">
               <Backpack aria-hidden="true" />
               Mochila
@@ -97,30 +94,71 @@ export function TokenInspectorPanel({
             </TabsTrigger>
             <TabsTrigger value="compare">
               <GitCompareArrows aria-hidden="true" />
-              Top-K
+              Comparar
             </TabsTrigger>
             <TabsTrigger value="graph">
               <Network aria-hidden="true" />
               Grafo
             </TabsTrigger>
           </TabsList>
+
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <TabsContent value="packed" className="mt-0">
-              <PackedTab packing={turn.packing} outputTokens={turn.outputTokens} onTogglePin={onTogglePin} />
-            </TabsContent>
-            <TabsContent value="discarded" className="mt-0">
-              <DiscardedTab packing={turn.packing} />
-            </TabsContent>
-            <TabsContent value="compare" className="mt-0">
-              <ComparisonView
-                turn={turn}
-                memories={turn.packing.memories}
-                userReference={userReference}
-                onSetReference={(ids) => onSetReference(turn.id, ids)}
+              <PackedTab
+                packing={turn.packing}
+                tokens={turn.tokens}
+                mutatingMemoryId={mutatingMemoryId}
+                onTogglePin={onTogglePin}
+                onArchive={onArchive}
+                onRestore={onRestore}
               />
             </TabsContent>
+
+            <TabsContent value="discarded" className="mt-0">
+              <DiscardedTab
+                packing={turn.packing}
+                mutatingMemoryId={mutatingMemoryId}
+                onTogglePin={onTogglePin}
+                onRestore={onRestore}
+              />
+            </TabsContent>
+
+            <TabsContent value="compare" className="mt-0">
+              {turn.comparison ? (
+                <ComparisonView comparison={turn.comparison} />
+              ) : (
+                <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-border p-4">
+                  <GitCompareArrows className="size-5 text-muted-foreground" aria-hidden="true" />
+                  <p className="text-body font-semibold">
+                    Comparar este turno (Sin Mochila vs Con Mochila)
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    Se ejecuta bajo demanda con <code>POST /api/comparar</code> para no duplicar tu
+                    cuota de Gemini en cada mensaje.
+                  </p>
+                  <Button
+                    size="sm"
+                    disabled={isComparing}
+                    onClick={() => onCompareTurn(turn.id, turn.question)}
+                  >
+                    {isComparing ? (
+                      <>
+                        <Loader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+                        Comparando…
+                      </>
+                    ) : (
+                      <>
+                        <GitCompareArrows className="size-4" aria-hidden="true" />
+                        Ejecutar /comparar con Gemini
+                      </>
+                    )}
+                  </Button>
+                </div>
+              )}
+            </TabsContent>
+
             <TabsContent value="graph" className="mt-0">
-              <GraphTab corpus={corpus} memories={turn.packing.memories} isExample={isExample} />
+              <GraphTab memories={graphMemories} />
             </TabsContent>
           </div>
         </Tabs>

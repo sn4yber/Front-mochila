@@ -1,12 +1,9 @@
-/**
- * Contrato congelado de un recuerdo. No agregar ni quitar campos sin acordarlo
- * con el backend (Jorman y Santiago).
- */
 export type MemoryStatus = 'in' | 'out' | 'archived';
 
 export interface Memory {
   readonly id: string;
   readonly text: string;
+  /** Claves de búsqueda generadas por el backend o fuente del recuerdo. */
   readonly source: string;
   /** Fecha ISO 8601. */
   readonly timestamp: string;
@@ -18,10 +15,6 @@ export interface Memory {
   readonly reason: string;
 }
 
-/**
- * Clasificación del motivo según el prefijo de `reason`.
- * "Seleccionado:" es una extensión propuesta: falta acordarla con el backend.
- */
 export type ReasonKind =
   | 'pinned'
   | 'selected'

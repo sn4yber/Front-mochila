@@ -1,22 +1,19 @@
-import type { Corpus, CorpusSummary } from '@/domain/entities/corpus.entity';
+import type { Memory } from '@/domain/entities/memory.entity';
 import type {
-  CompareRequest,
-  ComparisonResult,
-  PackRequest,
-  PackingResult,
+  AgentState,
+  BackendComparison,
+  ChatTurnResult,
 } from '@/domain/entities/packing.entity';
 
-/** 'example' = datos de ejemplo calculados en el front; 'real' = núcleo de Memo. */
-export type DataSource = 'example' | 'real';
-
 /**
- * Puerto único entre la interfaz y el motor de la Mochila.
- * Pendiente para el paso 5 (cuando el backend confirme el formato): fromText y crawl.
+ * Puerto del Agente MOCHILA alineado a la API real de https://mochila.onrender.com.
  */
 export interface MochilaRepository {
-  readonly dataSource: DataSource;
-  listCorpora(): Promise<readonly CorpusSummary[]>;
-  getCorpus(id: string): Promise<Corpus>;
-  pack(request: PackRequest): Promise<PackingResult>;
-  compare(request: CompareRequest): Promise<ComparisonResult>;
+  getState(): Promise<AgentState>;
+  chat(mensaje: string, presupuestoActual: number): Promise<ChatTurnResult>;
+  compare(mensaje: string, presupuestoActual: number): Promise<BackendComparison>;
+  togglePin(memoryId: string): Promise<Memory>;
+  archive(memoryId: string): Promise<Memory>;
+  restore(memoryId: string): Promise<Memory>;
+  clearAll(): Promise<{ borrados: number }>;
 }

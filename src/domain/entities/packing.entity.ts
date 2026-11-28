@@ -1,51 +1,71 @@
 import type { Memory } from '@/domain/entities/memory.entity';
 
-/** Overrides que la persona aplica sobre el corpus: fijar o archivar por id. */
-export interface MemoryOverrides {
-  readonly pinned: Readonly<Record<string, boolean>>;
-  readonly archived: Readonly<Record<string, boolean>>;
+/** Tokens reales devueltos por Gemini (usageMetadata). */
+export interface ApiTokens {
+  readonly entrada: number;
+  readonly salida: number;
+  readonly razonamiento: number;
+  readonly total: number;
 }
 
-export const EMPTY_OVERRIDES: MemoryOverrides = { pinned: {}, archived: {} };
-
-export interface PackRequest {
-  readonly corpusId: string;
-  readonly question: string;
-  readonly budget: number;
-  readonly overrides: MemoryOverrides;
+/** Cambios aplicados a la memoria tras un turno de POST /api/chat. */
+export interface MemoryChanges {
+  readonly agregados: number;
+  readonly actualizados: number;
+  readonly ignorados: number;
 }
 
-export interface CompareRequest extends PackRequest {
-  readonly k: number;
-  /** Ids que responden la pregunta, si quien pregunta los marcó. */
-  readonly expected?: readonly string[];
+/** Resumen de compresión automática cuando el mensaje supera ~250 tokens. */
+export interface MessageCompression {
+  readonly frases: number;
+  readonly elegidas: number;
+  readonly tokensOriginal: number;
+  readonly tokensComprimido: number;
+  readonly ahorro: number;
 }
 
-/** Resultado de un empaque: todos los recuerdos con estado y razón. */
+/** Resultado de empaquetado de un turno mapeado a la vista de recuerdos. */
 export interface PackingResult {
   readonly question: string;
   readonly budget: number;
   readonly memories: readonly Memory[];
   readonly usedTokens: number;
+  readonly totalMemoryTokens: number;
   readonly pinnedTokens: number;
 }
 
-/** Fuente del conteo de tokens. */
-export type TokenSource = 'estimado' | 'gemini-countTokens';
-
-export interface TokenMeasure {
-  readonly tokens: number;
-  readonly source: TokenSource;
+/** Estado actual devuelto por GET /api/estado. */
+export interface AgentState {
+  readonly modelo: string;
+  readonly presupuesto: number;
+  readonly perfil: string;
+  readonly memories: readonly Memory[];
 }
 
-export interface ComparisonResult {
+/** Respuesta completa de un turno de POST /api/chat. */
+export interface ChatTurnResult {
+  readonly respuesta: string;
+  readonly tokens: ApiTokens;
+  readonly packing: PackingResult;
+  readonly cambios: MemoryChanges;
+  readonly compresion: MessageCompression | null;
+  readonly perfil: string;
+  readonly perfilCambio: boolean;
+}
+
+/** Respuesta completa de POST /api/comparar (Sin Mochila vs Con Mochila). */
+export interface BackendComparison {
   readonly question: string;
-  readonly k: number;
   readonly budget: number;
-  readonly topk: readonly Memory[];
-  readonly mochila: readonly Memory[];
-  /** Ids esperados. Vacío = sin referencia. */
-  readonly expected: readonly string[];
-  readonly withoutMochila: TokenMeasure;
-  readonly withMochila: TokenMeasure;
+  readonly sinMochila: {
+    readonly respuesta: string;
+    readonly tokens: ApiTokens;
+  };
+  readonly conMochila: {
+    readonly respuesta: string;
+    readonly tokens: ApiTokens;
+    readonly packing: PackingResult;
+    readonly compresion: MessageCompression | null;
+  };
+  readonly ahorroEntrada: number;
 }

@@ -1,4 +1,4 @@
-import { Pin, PinOff } from 'lucide-react';
+import { Archive, ArchiveRestore, Pin, PinOff } from 'lucide-react';
 
 import { MemoryStatusIcon } from '@/components/common/MemoryStatusIcon';
 import { Button } from '@/components/ui/button';
@@ -16,11 +16,22 @@ interface MemoryRowProps {
   /** Referencia para la barra de peso (por ejemplo, el presupuesto). */
   weightBase: number;
   showScores?: boolean;
-  onTogglePin?: (id: string, pinned: boolean) => void;
+  disabled?: boolean;
+  onTogglePin?: (id: string) => void;
+  onArchive?: (id: string) => void;
+  onRestore?: (id: string) => void;
 }
 
 /** Fila de un recuerdo: estado (forma + color + texto), tokens con barra de peso, razón y puntajes. */
-export function MemoryRow({ memory, weightBase, showScores = true, onTogglePin }: MemoryRowProps) {
+export function MemoryRow({
+  memory,
+  weightBase,
+  showScores = true,
+  disabled = false,
+  onTogglePin,
+  onArchive,
+  onRestore,
+}: MemoryRowProps) {
   const kind = reasonKind(memory.reason);
   const weight = weightBase > 0 ? Math.min(1, memory.tokens / weightBase) : 0;
 
@@ -43,15 +54,12 @@ export function MemoryRow({ memory, weightBase, showScores = true, onTogglePin }
 
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <p className="text-caption font-semibold text-muted-foreground tabular">{memory.id}</p>
-          <p className="text-caption font-semibold tabular">{formatTokens(memory.tokens)}</p>
+          <p className="text-caption font-semibold text-muted-foreground tabular">#{memory.id}</p>
+          <p className="text-caption font-semibold tabular">~{formatTokens(memory.tokens)}</p>
         </div>
         <p className="mt-1 text-body text-pretty">{memory.text}</p>
 
-        <div
-          aria-hidden="true"
-          className="mt-2 h-1 w-full overflow-hidden rounded-sm bg-border"
-        >
+        <div aria-hidden="true" className="mt-2 h-1 w-full overflow-hidden rounded-sm bg-border">
           <div
             className={cn(
               'h-full origin-left motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-standard',
@@ -80,29 +88,68 @@ export function MemoryRow({ memory, weightBase, showScores = true, onTogglePin }
           </span>
         </p>
 
-        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
           {showScores && (
             <p className="text-caption text-muted-foreground tabular">
-              BM25 {memory.bm25.toFixed(2)} · Puesto {memory.rank}
+              BM25 {memory.bm25.toFixed(2)}
+              {memory.rank > 0 && ` · Puesto ${memory.rank}`}
             </p>
           )}
-          {onTogglePin && memory.status !== 'archived' && (
-            <Button
-              variant="quiet"
-              size="sm"
-              aria-pressed={memory.pinned}
-              aria-label={memory.pinned ? `Quitar ${memory.id} del Pasaporte` : `Fijar ${memory.id} en el Pasaporte`}
-              onClick={() => onTogglePin(memory.id, !memory.pinned)}
-              className="-my-2 -mr-2"
-            >
-              {memory.pinned ? (
-                <PinOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Pin className="size-4" aria-hidden="true" />
-              )}
-              {memory.pinned ? 'Quitar fijado' : 'Fijar'}
-            </Button>
-          )}
+
+          <div className="ml-auto flex flex-wrap items-center gap-1">
+            {memory.status === 'archived' ? (
+              onRestore && (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={() => onRestore(memory.id)}
+                  className="-my-2"
+                >
+                  <ArchiveRestore className="size-4" aria-hidden="true" />
+                  Restaurar
+                </Button>
+              )
+            ) : (
+              <>
+                {onTogglePin && (
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={disabled}
+                    aria-pressed={memory.pinned}
+                    aria-label={
+                      memory.pinned
+                        ? `Quitar recuerdo ${memory.id} del Pasaporte`
+                        : `Fijar recuerdo ${memory.id} en el Pasaporte`
+                    }
+                    onClick={() => onTogglePin(memory.id)}
+                    className="-my-2"
+                  >
+                    {memory.pinned ? (
+                      <PinOff className="size-4" aria-hidden="true" />
+                    ) : (
+                      <Pin className="size-4" aria-hidden="true" />
+                    )}
+                    {memory.pinned ? 'Quitar fijado' : 'Fijar'}
+                  </Button>
+                )}
+                {onArchive && !memory.pinned && (
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    disabled={disabled}
+                    aria-label={`Archivar recuerdo ${memory.id}`}
+                    onClick={() => onArchive(memory.id)}
+                    className="-my-2 -mr-2"
+                  >
+                    <Archive className="size-4" aria-hidden="true" />
+                    Archivar
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </li>

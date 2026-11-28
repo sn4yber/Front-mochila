@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { Meter } from '@/components/ui/progress';
 import type { MemoryStatus } from '@/domain/entities/memory.entity';
-import type { PackingResult } from '@/domain/entities/packing.entity';
+import type { ApiTokens, PackingResult } from '@/domain/entities/packing.entity';
 import { MemoryRow } from '@/features/inspector/components/MemoryRow';
 import { formatNumber, formatTokens } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -20,12 +20,22 @@ const STATUS_ORDER: Record<MemoryStatus, number> = { in: 0, out: 1, archived: 2 
 
 interface PackedTabProps {
   packing: PackingResult;
-  outputTokens: number | null;
-  onTogglePin: (id: string, pinned: boolean) => void;
+  tokens: ApiTokens;
+  mutatingMemoryId?: string | null;
+  onTogglePin: (id: string) => void;
+  onArchive: (id: string) => void;
+  onRestore: (id: string) => void;
 }
 
-/** Pestaña Mochila: peso usado contra presupuesto, entrada y salida, y cada recuerdo con su razón. */
-export function PackedTab({ packing, outputTokens, onTogglePin }: PackedTabProps) {
+/** Pestaña Mochila: tokens reales de Gemini, peso de memoria y lista de recuerdos con acciones. */
+export function PackedTab({
+  packing,
+  tokens,
+  mutatingMemoryId = null,
+  onTogglePin,
+  onArchive,
+  onRestore,
+}: PackedTabProps) {
   const [filter, setFilter] = React.useState<Filter>('all');
 
   const counts = React.useMemo(() => {
@@ -49,53 +59,67 @@ export function PackedTab({ packing, outputTokens, onTogglePin }: PackedTabProps
     <div className="flex flex-col gap-6">
       <section aria-labelledby="peso-titulo" className="flex flex-col gap-3">
         <h3 id="peso-titulo" className="text-caption font-semibold text-muted-foreground">
-          Peso de la mochila
+          Tokens reales del turno (Gemini)
         </h3>
-        <p className="text-heading font-semibold tabular" aria-live="polite">
-          {formatNumber(packing.usedTokens)}
-          <span className="text-body font-normal text-muted-foreground">
-            {' '}
-            / {formatTokens(packing.budget)}
-          </span>
-        </p>
-        <Meter
-          value={packing.usedTokens}
-          max={packing.budget}
-          pinnedValue={packing.pinnedTokens}
-          label="Tokens usados del presupuesto"
-          valueText={`${packing.usedTokens} de ${packing.budget} tokens`}
-          indicatorClassName={over ? 'bg-state-out' : undefined}
-        />
-        <p className="text-caption text-muted-foreground">
-          <span className="mr-1 inline-block size-3 rounded-sm border border-foreground/40 align-[-1px] stripes-pinned" aria-hidden="true" />
-          Fijados: {formatTokens(packing.pinnedTokens)}
-          {' · '}
-          {over
-            ? `Los fijados pasan el presupuesto por ${formatTokens(-free)}`
-            : `Libres: ${formatTokens(free)}`}
-        </p>
         <dl className="grid grid-cols-2 gap-3">
           <div className="rounded-md border border-border p-3">
             <dt className="text-caption text-muted-foreground">Entrada</dt>
-            <dd className="text-title font-semibold tabular">{formatTokens(packing.usedTokens)}</dd>
+            <dd className="text-title font-semibold tabular">{formatTokens(tokens.entrada)}</dd>
           </div>
           <div className="rounded-md border border-border p-3">
             <dt className="text-caption text-muted-foreground">Salida</dt>
-            <dd className="text-title font-semibold">
-              {outputTokens === null ? 'Sin medir' : formatTokens(outputTokens)}
-            </dd>
+            <dd className="text-title font-semibold tabular">{formatTokens(tokens.salida)}</dd>
+          </div>
+          {tokens.razonamiento > 0 && (
+            <div className="rounded-md border border-border p-3">
+              <dt className="text-caption text-muted-foreground">Razonamiento</dt>
+              <dd className="text-title font-semibold tabular">
+                {formatTokens(tokens.razonamiento)}
+              </dd>
+            </div>
+          )}
+          <div className="rounded-md border border-border p-3">
+            <dt className="text-caption text-muted-foreground">Total API</dt>
+            <dd className="text-title font-semibold tabular">{formatTokens(tokens.total)}</dd>
           </div>
         </dl>
-        {outputTokens === null && (
-          <p className="text-caption text-muted-foreground">
-            La salida se mide cuando haya un modelo conectado.
+
+        <div className="mt-1 flex flex-col gap-2">
+          <p className="text-caption font-semibold text-muted-foreground">
+            Memoria empacada (estimado por recuerdo)
           </p>
-        )}
+          <p className="text-heading font-semibold tabular" aria-live="polite">
+            {formatNumber(packing.usedTokens)}
+            <span className="text-body font-normal text-muted-foreground">
+              {' '}
+              / {formatTokens(packing.budget)}
+            </span>
+          </p>
+          <Meter
+            value={packing.usedTokens}
+            max={packing.budget}
+            pinnedValue={packing.pinnedTokens}
+            label="Tokens de memoria usados del presupuesto"
+            valueText={`${packing.usedTokens} de ${packing.budget} tokens`}
+            indicatorClassName={over ? 'bg-state-out' : undefined}
+          />
+          <p className="text-caption text-muted-foreground">
+            <span
+              className="mr-1 inline-block size-3 rounded-sm border border-foreground/40 align-[-1px] stripes-pinned"
+              aria-hidden="true"
+            />
+            Fijados: {formatTokens(packing.pinnedTokens)}
+            {' · '}
+            {over
+              ? `Los fijados pasan el presupuesto por ${formatTokens(-free)}`
+              : `Libres: ${formatTokens(free)}`}
+          </p>
+        </div>
       </section>
 
       <section aria-labelledby="recuerdos-titulo" className="flex flex-col gap-3">
         <h3 id="recuerdos-titulo" className="text-caption font-semibold text-muted-foreground">
-          Recuerdos
+          Recuerdos evaluados ({packing.memories.length})
         </h3>
         <div role="group" aria-label="Filtrar recuerdos" className="flex flex-wrap gap-2">
           {FILTERS.map((item) => (
@@ -118,7 +142,9 @@ export function PackedTab({ packing, outputTokens, onTogglePin }: PackedTabProps
         </div>
         {rows.length === 0 ? (
           <p className="rounded-md border border-dashed border-border p-4 text-caption text-muted-foreground">
-            No hay recuerdos con este filtro. Elige «Todos» para verlos de nuevo.
+            {packing.memories.length === 0
+              ? 'Todavía no había recuerdos guardados al enviar este turno.'
+              : 'No hay recuerdos con este filtro. Elige «Todos» para verlos de nuevo.'}
           </p>
         ) : (
           <ul>
@@ -127,15 +153,14 @@ export function PackedTab({ packing, outputTokens, onTogglePin }: PackedTabProps
                 key={memory.id}
                 memory={memory}
                 weightBase={packing.budget}
+                disabled={mutatingMemoryId === memory.id}
                 onTogglePin={onTogglePin}
+                onArchive={onArchive}
+                onRestore={onRestore}
               />
             ))}
           </ul>
         )}
-        <p className="text-caption text-muted-foreground">
-          En datos de ejemplo, BM25 es la proporción de términos de la pregunta presentes en el
-          recuerdo. BM25 real, TextRank y MMR llegan con el núcleo.
-        </p>
       </section>
     </div>
   );

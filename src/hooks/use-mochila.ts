@@ -2,262 +2,331 @@ import * as React from 'react';
 
 import type { ChatTurn } from '@/application/dto/chat-turn.dto';
 import { AppError } from '@/core/errors/app-error';
-import type { Corpus } from '@/domain/entities/corpus.entity';
 import type { Memory } from '@/domain/entities/memory.entity';
-import { EMPTY_OVERRIDES, type MemoryOverrides } from '@/domain/entities/packing.entity';
+import type { BackendComparison } from '@/domain/entities/packing.entity';
 import type { MochilaRepository } from '@/domain/repositories/mochila.repository';
 
-export const BUDGET_PRESETS = [40, 60, 80, 120] as const;
-export const DEFAULT_BUDGET = 80;
-export const TOP_K = 5;
+export const MAX_CHAT_CHARS = 20_000;
 
 export type LoadStatus = 'loading' | 'ready' | 'error';
 
 export interface UseMochilaResult {
   readonly status: LoadStatus;
   readonly error: string | null;
-  readonly corpus: Corpus | null;
+  readonly modelo: string;
+  readonly budget: number;
+  readonly profile: string;
+  readonly memories: readonly Memory[];
+  readonly passport: readonly Memory[];
+  readonly archived: readonly Memory[];
   readonly turns: readonly ChatTurn[];
   readonly selectedTurn: ChatTurn | null;
+  readonly lastComparison: BackendComparison | null;
   readonly isSending: boolean;
-  readonly budget: number;
-  readonly overrides: MemoryOverrides;
-  /** Recuerdos fijados (Pasaporte) según el corpus y los cambios de la persona. */
-  readonly passport: readonly Memory[];
-  /** Recuerdos archivados (Armario). */
-  readonly archived: readonly Memory[];
-  /** Referencias marcadas por quien pregunta, por id de turno. */
-  readonly references: Readonly<Record<string, readonly string[]>>;
-  ask(question: string): Promise<void>;
+  readonly isComparing: boolean;
+  readonly isClearing: boolean;
+  readonly mutatingMemoryId: string | null;
+  ask(mensaje: string): Promise<void>;
+  compareMessage(mensaje: string, attachToTurnId?: string): Promise<BackendComparison | null>;
   selectTurn(turnId: string): void;
-  setBudget(budget: number): void;
-  setPinned(id: string, pinned: boolean): void;
-  restore(id: string): void;
-  pinFromArchive(id: string): void;
-  /** Marca qué recuerdos responden una pregunta sin referencia y recalcula la exactitud. */
-  setReference(turnId: string, ids: readonly string[]): void;
-  retry(): void;
+  togglePin(id: string): Promise<void>;
+  archive(id: string): Promise<void>;
+  restore(id: string): Promise<void>;
+  pinFromArchive(id: string): Promise<void>;
+  clearAll(): Promise<void>;
+  refreshState(): Promise<void>;
+  clearError(): void;
 }
 
 function toMessage(error: unknown, fallback: string): string {
   if (error instanceof AppError) return error.message;
-  if (error instanceof Error && error.message) return `${fallback} Detalle: ${error.message}`;
+  if (error instanceof Error && error.message) return error.message;
   return fallback;
 }
 
-function effectivePinned(memory: Memory, overrides: MemoryOverrides): boolean {
-  return overrides.pinned[memory.id] ?? memory.pinned;
+function syncMemoryInList(list: readonly Memory[], updated: Memory): Memory[] {
+  return list.map((item) =>
+    item.id === updated.id
+      ? {
+          ...item,
+          pinned: updated.pinned,
+          status: updated.status === 'archived' ? 'archived' : item.status === 'archived' ? 'out' : item.status,
+          reason:
+            updated.status === 'archived'
+              ? updated.reason
+              : updated.pinned && item.status === 'in'
+                ? 'Fijado: entra siempre en el Pasaporte'
+                : item.reason,
+        }
+      : item,
+  );
 }
 
-function effectiveArchived(memory: Memory, overrides: MemoryOverrides): boolean {
-  return overrides.archived[memory.id] ?? memory.status === 'archived';
-}
-
-/**
- * Estado de la Mochila: corpus, turnos, presupuesto y overrides.
- * Al cambiar presupuesto o fijados recalcula el último turno.
- */
-export function useMochila(repository: MochilaRepository, corpusId = 'hackathon'): UseMochilaResult {
+export function useMochila(repository: MochilaRepository): UseMochilaResult {
   const [status, setStatus] = React.useState<LoadStatus>('loading');
   const [error, setError] = React.useState<string | null>(null);
-  const [corpus, setCorpus] = React.useState<Corpus | null>(null);
+  const [modelo, setModelo] = React.useState<string>('');
+  const [budget, setBudget] = React.useState<number>(120);
+  const [profile, setProfile] = React.useState<string>('');
+  const [memories, setMemories] = React.useState<readonly Memory[]>([]);
   const [turns, setTurns] = React.useState<ChatTurn[]>([]);
   const [selectedTurnId, setSelectedTurnId] = React.useState<string | null>(null);
+  const [lastComparison, setLastComparison] = React.useState<BackendComparison | null>(null);
   const [isSending, setIsSending] = React.useState(false);
-  const [budget, setBudgetState] = React.useState<number>(DEFAULT_BUDGET);
-  const [overrides, setOverrides] = React.useState<MemoryOverrides>(EMPTY_OVERRIDES);
-  const [references, setReferences] = React.useState<Readonly<Record<string, readonly string[]>>>({});
-  const [reloadKey, setReloadKey] = React.useState(0);
+  const [isComparing, setIsComparing] = React.useState(false);
+  const [isClearing, setIsClearing] = React.useState(false);
+  const [mutatingMemoryId, setMutatingMemoryId] = React.useState<string | null>(null);
 
-  const turnsRef = React.useRef<ChatTurn[]>([]);
-  turnsRef.current = turns;
-  const requestRef = React.useRef(0);
+  const budgetRef = React.useRef(budget);
+  budgetRef.current = budget;
+
+  const refreshState = React.useCallback(async () => {
+    setError(null);
+    try {
+      const state = await repository.getState();
+      setModelo(state.modelo);
+      setBudget(state.presupuesto);
+      setProfile(state.perfil);
+      setMemories(state.memories);
+      setStatus('ready');
+    } catch (cause) {
+      setError(
+        toMessage(
+          cause,
+          'No pudimos conectar con el backend de MOCHILA. Si Render estaba iniciando, vuelve a intentar.',
+        ),
+      );
+      setStatus((prev) => (prev === 'ready' ? 'ready' : 'error'));
+    }
+  }, [repository]);
 
   React.useEffect(() => {
-    let cancelled = false;
     setStatus('loading');
-    setError(null);
-    repository
-      .getCorpus(corpusId)
-      .then((loaded) => {
-        if (cancelled) return;
-        setCorpus(loaded);
-        setStatus('ready');
-      })
-      .catch((cause: unknown) => {
-        if (cancelled) return;
-        setError(toMessage(cause, 'No pudimos cargar los recuerdos. Revisa la conexión y vuelve a intentar.'));
-        setStatus('error');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [repository, corpusId, reloadKey]);
-
-  const buildTurn = React.useCallback(
-    async (
-      id: string,
-      number: number,
-      question: string,
-      nextBudget: number,
-      nextOverrides: MemoryOverrides,
-      expected: readonly string[] | undefined,
-    ): Promise<ChatTurn> => {
-      const request = { corpusId, question, budget: nextBudget, overrides: nextOverrides };
-      const [packing, comparison] = await Promise.all([
-        repository.pack(request),
-        repository.compare({ ...request, k: TOP_K, expected }),
-      ]);
-      return { id, number, question, packing, comparison, outputTokens: null };
-    },
-    [repository, corpusId],
-  );
-
-  /** Recalcula el último turno con el presupuesto, los overrides y las referencias actuales. */
-  const recomputeLast = React.useCallback(
-    async (nextBudget: number, nextOverrides: MemoryOverrides, nextReferences: Record<string, readonly string[]>) => {
-      const last = turnsRef.current.at(-1);
-      if (!last) return;
-      const requestId = ++requestRef.current;
-      try {
-        const updated = await buildTurn(
-          last.id,
-          last.number,
-          last.question,
-          nextBudget,
-          nextOverrides,
-          nextReferences[last.id],
-        );
-        if (requestId !== requestRef.current) return;
-        setTurns((current) => current.map((turn) => (turn.id === updated.id ? updated : turn)));
-        setError(null);
-      } catch (cause: unknown) {
-        if (requestId !== requestRef.current) return;
-        setError(toMessage(cause, 'No pudimos recalcular el turno. Vuelve a cambiar el presupuesto para reintentar.'));
-      }
-    },
-    [buildTurn],
-  );
+    void refreshState();
+  }, [refreshState]);
 
   const ask = React.useCallback(
-    async (question: string) => {
-      const trimmed = question.trim();
-      if (!trimmed || status !== 'ready') return;
-      const number = turnsRef.current.length + 1;
-      const id = `t${number}`;
+    async (mensaje: string) => {
+      const trimmed = mensaje.trim();
+      if (!trimmed || isSending) return;
+      if (trimmed.length > MAX_CHAT_CHARS) {
+        setError(`El mensaje supera el máximo de ${MAX_CHAT_CHARS.toLocaleString('es-ES')} caracteres.`);
+        return;
+      }
+
       setIsSending(true);
-      const requestId = ++requestRef.current;
+      setError(null);
       try {
-        const turn = await buildTurn(id, number, trimmed, budget, overrides, references[id]);
-        if (requestId !== requestRef.current) return;
-        setTurns((current) => [...current, turn]);
-        setSelectedTurnId(id);
-        setError(null);
-      } catch (cause: unknown) {
-        setError(toMessage(cause, 'No pudimos empacar la pregunta. Vuelve a enviarla.'));
+        const result = await repository.chat(trimmed, budgetRef.current);
+        const turnNumber = turns.length + 1;
+        const turnId = `t${turnNumber}-${Date.now()}`;
+
+        const newTurn: ChatTurn = {
+          id: turnId,
+          number: turnNumber,
+          question: trimmed,
+          answer: result.respuesta,
+          tokens: result.tokens,
+          packing: result.packing,
+          changes: result.cambios,
+          compression: result.compresion,
+          profile: result.perfil,
+          profileChanged: result.perfilCambio,
+          comparison: null,
+        };
+
+        setTurns((current) => [...current, newTurn]);
+        setSelectedTurnId(turnId);
+        setProfile(result.perfil);
+
+        // Refrescamos /api/estado para mantener recuerdos persistidos sincronizados
+        if (result.cambios.agregados > 0 || result.cambios.actualizados > 0) {
+          const fresh = await repository.getState();
+          setMemories(fresh.memories);
+          setProfile(fresh.perfil);
+          setModelo(fresh.modelo);
+          setBudget(fresh.presupuesto);
+        }
+      } catch (cause) {
+        setError(toMessage(cause, 'No pudimos obtener respuesta del agente. Intenta nuevamente.'));
       } finally {
         setIsSending(false);
       }
     },
-    [buildTurn, budget, overrides, references, status],
+    [isSending, repository, turns.length],
   );
 
-  const setBudget = React.useCallback(
-    (nextBudget: number) => {
-      setBudgetState(nextBudget);
-      void recomputeLast(nextBudget, overrides, references);
+  const compareMessage = React.useCallback(
+    async (mensaje: string, attachToTurnId?: string): Promise<BackendComparison | null> => {
+      const trimmed = mensaje.trim();
+      if (!trimmed || isComparing) return null;
+      if (trimmed.length > MAX_CHAT_CHARS) {
+        setError(`El mensaje supera el máximo de ${MAX_CHAT_CHARS.toLocaleString('es-ES')} caracteres.`);
+        return null;
+      }
+
+      setIsComparing(true);
+      setError(null);
+      try {
+        const comparison = await repository.compare(trimmed, budgetRef.current);
+        setLastComparison(comparison);
+        if (attachToTurnId) {
+          setTurns((current) =>
+            current.map((turn) =>
+              turn.id === attachToTurnId ? { ...turn, comparison } : turn,
+            ),
+          );
+        }
+        return comparison;
+      } catch (cause) {
+        setError(toMessage(cause, 'No pudimos ejecutar la comparación contra Gemini.'));
+        return null;
+      } finally {
+        setIsComparing(false);
+      }
     },
-    [overrides, references, recomputeLast],
+    [isComparing, repository],
   );
 
-  const applyOverrides = React.useCallback(
-    (next: MemoryOverrides) => {
-      setOverrides(next);
-      void recomputeLast(budget, next, references);
+  const applyMemoryUpdate = React.useCallback((updated: Memory) => {
+    setMemories((current) => {
+      const exists = current.some((item) => item.id === updated.id);
+      if (!exists) return [...current, updated];
+      return current.map((item) => (item.id === updated.id ? updated : item));
+    });
+    setTurns((current) =>
+      current.map((turn) => ({
+        ...turn,
+        packing: {
+          ...turn.packing,
+          memories: syncMemoryInList(turn.packing.memories, updated),
+        },
+      })),
+    );
+  }, []);
+
+  const togglePin = React.useCallback(
+    async (id: string) => {
+      setMutatingMemoryId(id);
+      setError(null);
+      try {
+        const updated = await repository.togglePin(id);
+        applyMemoryUpdate(updated);
+      } catch (cause) {
+        setError(toMessage(cause, `No pudimos cambiar el estado fijado del recuerdo ${id}.`));
+      } finally {
+        setMutatingMemoryId(null);
+      }
     },
-    [budget, references, recomputeLast],
+    [applyMemoryUpdate, repository],
   );
 
-  const setPinned = React.useCallback(
-    (id: string, pinned: boolean) => {
-      applyOverrides({ ...overrides, pinned: { ...overrides.pinned, [id]: pinned } });
+  const archive = React.useCallback(
+    async (id: string) => {
+      setMutatingMemoryId(id);
+      setError(null);
+      try {
+        const updated = await repository.archive(id);
+        applyMemoryUpdate(updated);
+      } catch (cause) {
+        setError(toMessage(cause, `No pudimos archivar el recuerdo ${id}.`));
+      } finally {
+        setMutatingMemoryId(null);
+      }
     },
-    [applyOverrides, overrides],
+    [applyMemoryUpdate, repository],
   );
 
   const restore = React.useCallback(
-    (id: string) => {
-      applyOverrides({ ...overrides, archived: { ...overrides.archived, [id]: false } });
+    async (id: string) => {
+      setMutatingMemoryId(id);
+      setError(null);
+      try {
+        const updated = await repository.restore(id);
+        applyMemoryUpdate(updated);
+      } catch (cause) {
+        setError(toMessage(cause, `No pudimos restaurar el recuerdo ${id}.`));
+      } finally {
+        setMutatingMemoryId(null);
+      }
     },
-    [applyOverrides, overrides],
+    [applyMemoryUpdate, repository],
   );
 
   const pinFromArchive = React.useCallback(
-    (id: string) => {
-      applyOverrides({
-        pinned: { ...overrides.pinned, [id]: true },
-        archived: { ...overrides.archived, [id]: false },
-      });
+    async (id: string) => {
+      setMutatingMemoryId(id);
+      setError(null);
+      try {
+        const restored = await repository.restore(id);
+        const finalMemory = restored.pinned ? restored : await repository.togglePin(id);
+        applyMemoryUpdate(finalMemory);
+      } catch (cause) {
+        setError(toMessage(cause, `No pudimos fijar el recuerdo ${id} desde el Armario.`));
+      } finally {
+        setMutatingMemoryId(null);
+      }
     },
-    [applyOverrides, overrides],
+    [applyMemoryUpdate, repository],
   );
 
-  const setReference = React.useCallback(
-    (turnId: string, ids: readonly string[]) => {
-      const next = { ...references, [turnId]: ids };
-      setReferences(next);
-      const turn = turnsRef.current.find((item) => item.id === turnId);
-      if (!turn) return;
-      void buildTurn(turn.id, turn.number, turn.question, turn.packing.budget, overrides, ids)
-        .then((updated) => {
-          setTurns((current) =>
-            current.map((item) => (item.id === updated.id ? { ...updated, packing: item.packing } : item)),
-          );
-        })
-        .catch((cause: unknown) => {
-          setError(toMessage(cause, 'No pudimos calcular la exactitud. Vuelve a marcar los recuerdos.'));
-        });
-    },
-    [buildTurn, overrides, references],
-  );
+  const clearAll = React.useCallback(async () => {
+    setIsClearing(true);
+    setError(null);
+    try {
+      await repository.clearAll();
+      setMemories([]);
+      setTurns([]);
+      setSelectedTurnId(null);
+      setLastComparison(null);
+      setProfile('');
+    } catch (cause) {
+      setError(toMessage(cause, 'No pudimos reiniciar la memoria en el servidor.'));
+    } finally {
+      setIsClearing(false);
+    }
+  }, [repository]);
 
   const passport = React.useMemo(
-    () =>
-      corpus
-        ? corpus.memories.filter(
-            (memory) => effectivePinned(memory, overrides) && !effectiveArchived(memory, overrides),
-          )
-        : [],
-    [corpus, overrides],
+    () => memories.filter((memory) => memory.pinned && memory.status !== 'archived'),
+    [memories],
   );
 
   const archived = React.useMemo(
-    () => (corpus ? corpus.memories.filter((memory) => effectiveArchived(memory, overrides)) : []),
-    [corpus, overrides],
+    () => memories.filter((memory) => memory.status === 'archived'),
+    [memories],
   );
 
-  const selectedTurn =
-    turns.find((turn) => turn.id === selectedTurnId) ?? turns.at(-1) ?? null;
+  const selectedTurn = React.useMemo(
+    () => turns.find((turn) => turn.id === selectedTurnId) ?? turns.at(-1) ?? null,
+    [selectedTurnId, turns],
+  );
 
   return {
     status,
     error,
-    corpus,
-    turns,
-    selectedTurn,
-    isSending,
+    modelo,
     budget,
-    overrides,
+    profile,
+    memories,
     passport,
     archived,
-    references,
+    turns,
+    selectedTurn,
+    lastComparison,
+    isSending,
+    isComparing,
+    isClearing,
+    mutatingMemoryId,
     ask,
+    compareMessage,
     selectTurn: setSelectedTurnId,
-    setBudget,
-    setPinned,
+    togglePin,
+    archive,
     restore,
     pinFromArchive,
-    setReference,
-    retry: () => setReloadKey((key) => key + 1),
+    clearAll,
+    refreshState,
+    clearError: () => setError(null),
   };
 }

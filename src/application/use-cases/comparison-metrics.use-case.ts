@@ -1,56 +1,43 @@
-import type { Memory } from '@/domain/entities/memory.entity';
-import type { ComparisonResult } from '@/domain/entities/packing.entity';
+import type { BackendComparison } from '@/domain/entities/packing.entity';
 
-export interface ComparisonMetrics {
-  readonly withoutTokens: number;
-  readonly withTokens: number;
-  /** Positivo = Mochila ahorra; negativo = Mochila usa más. */
-  readonly savedTokens: number;
-  /** Porcentaje entero respecto a "sin Mochila". 0 si no hay base. */
-  readonly savedPercent: number;
-  readonly hasReference: boolean;
-  /** Exactitud de 0 a 1, o null sin referencia. */
-  readonly topkAccuracy: number | null;
-  readonly mochilaAccuracy: number | null;
-  readonly topkMissing: readonly string[];
-  readonly mochilaMissing: readonly string[];
+export interface RealComparisonMetrics {
+  readonly withoutInput: number;
+  readonly withInput: number;
+  readonly savedInput: number;
+  readonly savedInputPercent: number;
+  readonly withoutOutput: number;
+  readonly withOutput: number;
+  readonly withoutTotal: number;
+  readonly withTotal: number;
+  readonly savedTotal: number;
+  readonly savedTotalPercent: number;
 }
 
-/** Exactitud = esperados presentes / esperados. null si no hay referencia. */
-export function accuracy(
-  selected: readonly Pick<Memory, 'id'>[],
-  expected: readonly string[],
-): number | null {
-  if (expected.length === 0) return null;
-  const ids = new Set(selected.map((memory) => memory.id));
-  const hits = expected.filter((id) => ids.has(id)).length;
-  return hits / expected.length;
-}
+export function computeRealComparisonMetrics(comparison: BackendComparison): RealComparisonMetrics {
+  const withoutInput = comparison.sinMochila.tokens.entrada;
+  const withInput = comparison.conMochila.tokens.entrada;
+  const savedInput = withoutInput - withInput;
+  const savedInputPercent =
+    withoutInput > 0 ? Math.round((savedInput / withoutInput) * 100) : comparison.ahorroEntrada;
 
-export function missingExpected(
-  selected: readonly Pick<Memory, 'id'>[],
-  expected: readonly string[],
-): string[] {
-  const ids = new Set(selected.map((memory) => memory.id));
-  return expected.filter((id) => !ids.has(id));
-}
+  const withoutOutput = comparison.sinMochila.tokens.salida;
+  const withOutput = comparison.conMochila.tokens.salida;
 
-export function computeComparisonMetrics(result: ComparisonResult): ComparisonMetrics {
-  const withoutTokens = result.withoutMochila.tokens;
-  const withTokens = result.withMochila.tokens;
-  const savedTokens = withoutTokens - withTokens;
-  const savedPercent = withoutTokens > 0 ? Math.round((savedTokens / withoutTokens) * 100) : 0;
+  const withoutTotal = comparison.sinMochila.tokens.total;
+  const withTotal = comparison.conMochila.tokens.total;
+  const savedTotal = withoutTotal - withTotal;
+  const savedTotalPercent = withoutTotal > 0 ? Math.round((savedTotal / withoutTotal) * 100) : 0;
 
   return {
-    withoutTokens,
-    withTokens,
-    savedTokens,
-    // Evita "-0" cuando la diferencia es cero.
-    savedPercent: savedPercent === 0 ? 0 : savedPercent,
-    hasReference: result.expected.length > 0,
-    topkAccuracy: accuracy(result.topk, result.expected),
-    mochilaAccuracy: accuracy(result.mochila, result.expected),
-    topkMissing: missingExpected(result.topk, result.expected),
-    mochilaMissing: missingExpected(result.mochila, result.expected),
+    withoutInput,
+    withInput,
+    savedInput,
+    savedInputPercent: savedInputPercent === 0 ? 0 : savedInputPercent,
+    withoutOutput,
+    withOutput,
+    withoutTotal,
+    withTotal,
+    savedTotal,
+    savedTotalPercent: savedTotalPercent === 0 ? 0 : savedTotalPercent,
   };
 }
