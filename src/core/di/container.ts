@@ -4,8 +4,8 @@ import { FetchHttpClient } from '@/infrastructure/http/fetch-http-client';
 import { WebStorageAdapter } from '@/infrastructure/storage/web-storage.adapter';
 
 export interface AppContainer {
-  httpClient: HttpClient;
-  storage: StoragePort;
+  readonly httpClient: HttpClient;
+  readonly storage: StoragePort;
 }
 
 export function createContainer(overrides: Partial<AppContainer> = {}): AppContainer {
