@@ -1,123 +1,106 @@
 import * as React from 'react';
-import { Eye, Loader2 } from 'lucide-react';
+import { Loader2, PanelRightOpen } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import {
   PackingTraceAccordion,
   type PackingTraceView,
 } from '@/features/chat/components/PackingTraceAccordion';
+import { usePrefersReducedMotion } from '@/hooks/use-media-query';
+import { formatTokens } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export interface ChatMessageView {
+/** Par pregunta y respuesta de un turno. */
+export interface ChatTurnView {
   readonly id: string;
-  readonly role: 'user' | 'assistant';
-  readonly content: string;
-  readonly turnId?: string;
-  readonly inputTokens?: number;
-  readonly outputTokens?: number;
-  readonly trace?: PackingTraceView;
+  readonly number: number;
+  readonly question: string;
+  readonly answer: string;
+  readonly inputTokens: number;
+  /** null = sin medir. */
+  readonly outputTokens: number | null;
+  readonly trace: PackingTraceView;
 }
 
 interface ChatMessageListProps {
-  messages: readonly ChatMessageView[];
+  turns: readonly ChatTurnView[];
   selectedTurnId?: string | null;
   isSending?: boolean;
-  onSelectTurn?: (turnId: string) => void;
+  onInspectTurn?: (turnId: string) => void;
 }
 
 export function ChatMessageList({
-  messages,
+  turns,
   selectedTurnId = null,
   isSending = false,
-  onSelectTurn,
+  onInspectTurn,
 }: ChatMessageListProps) {
-  const bottomRef = React.useRef<HTMLDivElement>(null);
+  const bottomRef = React.useRef<HTMLLIElement>(null);
+  const reduceMotion = usePrefersReducedMotion();
 
   React.useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, isSending]);
+    bottomRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'end' });
+  }, [turns.length, isSending, reduceMotion]);
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5 px-5 py-6">
-      {messages.map((message) => {
-        if (message.role === 'user') {
-          return (
-            <div key={message.id} className="flex justify-end">
-              <div className="max-w-[82%] rounded-2xl bg-muted px-4 py-3 text-sm leading-relaxed text-foreground whitespace-pre-wrap">
-                {message.content}
-              </div>
-            </div>
-          );
-        }
-
-        const turnId = message.turnId;
-        const isSelectedTurn = turnId !== undefined && selectedTurnId === turnId;
-
+    <ol className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-6 sm:px-6" aria-label="Conversación">
+      {turns.map((turn) => {
+        const isSelected = turn.id === selectedTurnId;
         return (
-          <article
-            key={message.id}
-            className={cn(
-              'rounded-2xl border p-4 transition-colors',
-              isSelectedTurn
-                ? 'border-indigo-200/90 bg-indigo-50/20'
-                : 'border-transparent bg-transparent',
-            )}
-          >
-            {message.trace && (
-              <PackingTraceAccordion trace={message.trace} defaultOpen={isSelectedTurn} />
-            )}
-
-            <div className="text-sm leading-relaxed text-foreground/90 whitespace-pre-wrap">
-              {message.content}
+          <li key={turn.id} className="flex flex-col gap-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 duration-200">
+            <div className="flex justify-end">
+              <p className="max-w-[85%] rounded-lg bg-muted px-4 py-3 text-body text-pretty whitespace-pre-wrap">
+                <span className="sr-only">Tu pregunta: </span>
+                {turn.question}
+              </p>
             </div>
 
-            {(turnId ||
-              message.inputTokens !== undefined ||
-              message.outputTokens !== undefined) && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3">
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
-                  {message.inputTokens !== undefined && (
-                    <span>
-                      Entrada:{' '}
-                      <strong className="text-foreground">{message.inputTokens} tok</strong>
-                    </span>
-                  )}
-                  {message.inputTokens !== undefined && message.outputTokens !== undefined && (
-                    <span>·</span>
-                  )}
-                  {message.outputTokens !== undefined && (
-                    <span>
-                      Salida:{' '}
-                      <strong className="text-foreground">{message.outputTokens} tok</strong>
-                    </span>
-                  )}
-                </div>
-
-                {turnId && onSelectTurn && (
+            <article
+              aria-label={`Respuesta del turno ${turn.number}`}
+              className={cn(
+                'flex flex-col gap-3 rounded-lg border p-4 transition-colors duration-200 ease-standard',
+                isSelected ? 'border-primary' : 'border-border',
+              )}
+            >
+              <PackingTraceAccordion trace={turn.trace} />
+              <p className="text-body text-pretty whitespace-pre-wrap">{turn.answer}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                <p className="text-caption text-muted-foreground tabular">
+                  Entrada: <span className="font-semibold text-foreground">{formatTokens(turn.inputTokens)}</span>
+                  {' · '}
+                  Salida:{' '}
+                  <span className="font-semibold text-foreground">
+                    {turn.outputTokens === null ? 'Sin medir' : formatTokens(turn.outputTokens)}
+                  </span>
+                </p>
+                {onInspectTurn && (
                   <Button
-                    variant={isSelectedTurn ? 'secondary' : 'ghost'}
+                    variant={isSelected ? 'secondary' : 'quiet'}
                     size="sm"
-                    className="h-7 gap-1.5 px-2.5 text-xs"
-                    onClick={() => onSelectTurn(turnId)}
+                    aria-pressed={isSelected}
+                    onClick={() => onInspectTurn(turn.id)}
                   >
-                    <Eye className="size-3.5" />
-                    {isSelectedTurn ? 'Turno activo' : 'Inspeccionar turno'}
+                    <PanelRightOpen className="size-4" aria-hidden="true" />
+                    {isSelected ? `Turno ${turn.number} en el inspector` : `Inspeccionar turno ${turn.number}`}
                   </Button>
                 )}
               </div>
-            )}
-          </article>
+            </article>
+          </li>
         );
       })}
 
       {isSending && (
-        <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
-          <Loader2 className="size-3.5 animate-spin text-indigo-600" />
-          <span>Empacando memoria y generando respuesta...</span>
-        </div>
+        <li
+          role="status"
+          className="flex items-center gap-2 rounded-md border border-border px-4 py-3 text-caption text-muted-foreground"
+        >
+          <Loader2 className="size-4 motion-safe:animate-spin text-primary" aria-hidden="true" />
+          La Mochila está empacando los recuerdos…
+        </li>
       )}
 
-      <div ref={bottomRef} />
-    </div>
+      <li ref={bottomRef} aria-hidden="true" className="h-0" />
+    </ol>
   );
 }

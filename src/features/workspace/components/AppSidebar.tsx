@@ -1,15 +1,7 @@
-import { MemoLogo } from '@/components/common/MemoLogo';
-import {
-  Archive,
-  GitCompareArrows,
-  MessageSquare,
-  MessageSquarePlus,
-} from 'lucide-react';
+import { Archive, GitCompareArrows, MessageSquare } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
+import { MemoLogo } from '@/components/common/MemoLogo';
+import type { DataSource } from '@/domain/repositories/mochila.repository';
 import {
   ChatSessionList,
   type ChatSessionItemView,
@@ -18,6 +10,7 @@ import {
   PassportSection,
   type PassportMemoryView,
 } from '@/features/workspace/components/PassportSection';
+import { SourceToggle } from '@/features/workspace/components/SourceToggle';
 import { TokenBudgetCard } from '@/features/workspace/components/TokenBudgetCard';
 import { cn } from '@/lib/utils';
 
@@ -25,160 +18,118 @@ export type WorkspaceSection = 'chat' | 'archive' | 'compare';
 
 interface AppSidebarProps {
   activeSection: WorkspaceSection;
-  connectionLabel?: string;
-  isConnected?: boolean;
-  sessions?: readonly ChatSessionItemView[];
-  activeSessionId?: string | null;
-  passportItems?: readonly PassportMemoryView[];
-  archivedCount?: number | null;
-  usedTokens?: number | null;
-  tokenBudget?: number | null;
-  budgetPresets?: readonly number[];
-  isLoadingSessions?: boolean;
-  isLoadingPassport?: boolean;
+  source: DataSource;
+  isExample: boolean;
+  hideNumbers: boolean;
+  sessions: readonly ChatSessionItemView[];
+  activeSessionId: string | null;
+  passportItems: readonly PassportMemoryView[];
+  archivedCount: number | null;
+  usedTokens: number | null;
+  pinnedTokens: number;
+  tokenBudget: number;
+  budgetPresets: readonly number[];
+  isLoading: boolean;
   onSelectSection: (section: WorkspaceSection) => void;
-  onNewChat?: () => void;
-  onSelectSession?: (sessionId: string) => void;
-  onUnpinPassportItem?: (id: string) => void;
-  onAddPassportItem?: () => void;
-  onChangeBudget?: (nextBudget: number) => void;
+  onChangeSource: (source: DataSource) => void;
+  onUnpinPassportItem: (id: string) => void;
+  onChangeBudget: (nextBudget: number) => void;
+  className?: string;
 }
+
+const NAV: ReadonlyArray<{ id: WorkspaceSection; label: string; icon: typeof MessageSquare }> = [
+  { id: 'chat', label: 'Chat', icon: MessageSquare },
+  { id: 'archive', label: 'Armario', icon: Archive },
+  { id: 'compare', label: 'Top-K contra Mochila', icon: GitCompareArrows },
+];
 
 export function AppSidebar({
   activeSection,
-  connectionLabel = 'Sin API',
-  isConnected = false,
-  sessions = [],
-  activeSessionId = null,
-  passportItems = [],
-  archivedCount = null,
-  usedTokens = null,
-  tokenBudget = null,
-  budgetPresets = [],
-  isLoadingSessions = false,
-  isLoadingPassport = false,
+  source,
+  isExample,
+  hideNumbers,
+  sessions,
+  activeSessionId,
+  passportItems,
+  archivedCount,
+  usedTokens,
+  pinnedTokens,
+  tokenBudget,
+  budgetPresets,
+  isLoading,
   onSelectSection,
-  onNewChat,
-  onSelectSession,
+  onChangeSource,
   onUnpinPassportItem,
-  onAddPassportItem,
   onChangeBudget,
+  className,
 }: AppSidebarProps) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border/80 bg-sidebar text-sidebar-foreground">
-      {/* Cabecera de marca */}
-      <div className="flex items-center justify-between gap-2 px-4 py-4">
-        <div className="flex items-center gap-3">
-          <MemoLogo />
-          <div>
-            <p className="text-title font-semibold">Memo</p>
-            <p className="text-caption text-muted-foreground">Lleva solo lo importante</p>
-          </div>
+    <div className={cn('flex h-full w-full flex-col bg-sidebar text-sidebar-foreground', className)}>
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3 pr-14 lg:pr-4">
+        <MemoLogo />
+        <div>
+          <p className="text-title font-semibold">Memo</p>
+          <p className="text-caption text-muted-foreground">Lleva solo lo importante</p>
         </div>
-        <Badge variant={isConnected ? 'in' : 'muted'}>{connectionLabel}</Badge>
       </div>
 
-      {/* Navegacion principal */}
-      <nav aria-label="Navegacion principal" className="space-y-1 px-3 pb-3">
-        <Button
-          variant="outline"
-          size="sm"
-          className="mb-2 w-full justify-start gap-2 bg-background font-medium shadow-2xs"
-          onClick={() => {
-            onNewChat?.();
-            onSelectSection('chat');
-          }}
-        >
-          <MessageSquarePlus className="size-4 text-muted-foreground" />
-          Nuevo chat
-        </Button>
+      <div className="px-3 pb-3">
+        <SourceToggle value={source} onChange={onChangeSource} />
+      </div>
 
-        <button
-          type="button"
-          onClick={() => onSelectSection('chat')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'chat'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <MessageSquare className="size-3.5" />
-            Chat + Mochila
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectSection('archive')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'archive'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <Archive className="size-3.5" />
-            Armario (Archivo)
-          </span>
-          {archivedCount !== null && (
-            <Badge variant="muted" className="h-5 px-1.5 text-[10px]">
-              {archivedCount}
-            </Badge>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectSection('compare')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'compare'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <GitCompareArrows className="size-3.5" />
-            Top-K vs Mochila
-          </span>
-        </button>
+      <nav aria-label="Secciones" className="border-b border-border px-3 pb-3">
+        <ul className="flex flex-col gap-1">
+          {NAV.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => onSelectSection(item.id)}
+                  className={cn(
+                    'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
+                    isActive
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                  )}
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon className="size-4" aria-hidden="true" />
+                    {item.label}
+                  </span>
+                  {item.id === 'archive' && archivedCount !== null && (
+                    <span className="tabular" aria-label={`${archivedCount} archivados`}>
+                      {archivedCount}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
-      <Separator />
-
-      {/* Pasaporte + Lista de chats */}
-      <ScrollArea className="flex-1 px-3 py-3">
-        <PassportSection
-          items={passportItems}
-          isLoading={isLoadingPassport}
-          onUnpin={onUnpinPassportItem}
-          onAdd={onAddPassportItem}
+      <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <TokenBudgetCard
+          usedTokens={usedTokens}
+          pinnedTokens={pinnedTokens}
+          budget={tokenBudget}
+          presets={budgetPresets}
+          disabled={isLoading || hideNumbers}
+          isExample={isExample}
+          hideNumbers={hideNumbers}
+          onChangeBudget={onChangeBudget}
         />
-
+        <PassportSection items={passportItems} isLoading={isLoading} onUnpin={onUnpinPassportItem} />
         <ChatSessionList
           sessions={sessions}
           activeSessionId={activeSessionId}
-          isLoading={isLoadingSessions}
-          onSelectSession={(sessionId) => {
-            onSelectSession?.(sessionId);
-            onSelectSection('chat');
-          }}
-        />
-      </ScrollArea>
-
-      {/* Tarjeta de presupuesto de tokens */}
-      <div className="border-t border-border/80 p-3">
-        <TokenBudgetCard
-          usedTokens={usedTokens}
-          budget={tokenBudget}
-          presets={budgetPresets}
-          disabled={!isConnected}
-          onChangeBudget={onChangeBudget}
+          isLoading={isLoading}
+          onSelectSession={() => onSelectSection('chat')}
         />
       </div>
-    </aside>
+    </div>
   );
 }

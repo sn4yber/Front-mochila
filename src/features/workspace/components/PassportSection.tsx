@@ -1,6 +1,6 @@
-import { Pin, PinOff, Plus } from 'lucide-react';
+import { PinOff } from 'lucide-react';
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { formatTokens } from '@/lib/format';
 
 export interface PassportMemoryView {
   readonly id: string;
@@ -12,84 +12,51 @@ interface PassportSectionProps {
   items: readonly PassportMemoryView[];
   isLoading?: boolean;
   onUnpin?: (id: string) => void;
-  onAdd?: () => void;
 }
 
-export function PassportSection({
-  items,
-  isLoading = false,
-  onUnpin,
-  onAdd,
-}: PassportSectionProps) {
+/** Pasaporte: recuerdos fijados que siempre entran al contexto. */
+export function PassportSection({ items, isLoading = false, onUnpin }: PassportSectionProps) {
   return (
-    <section aria-label="Pasaporte de recuerdos fijados" className="mb-5">
-      <div className="mb-2 flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5">
-          <Pin className="size-3 text-indigo-600" />
-          <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-            Pasaporte ({items.length})
-          </span>
-        </div>
-
-        {onAdd && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                onClick={onAdd}
-                className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer"
-                aria-label="Fijar nuevo recuerdo en Pasaporte"
-              >
-                <Plus className="size-3.5" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>Agregar al Pasaporte</TooltipContent>
-          </Tooltip>
-        )}
-      </div>
+    <section aria-labelledby="pasaporte-titulo" className="flex flex-col gap-2">
+      <h2 id="pasaporte-titulo" className="px-1 text-caption font-semibold text-muted-foreground">
+        Pasaporte · {items.length} {items.length === 1 ? 'fijado' : 'fijados'}
+      </h2>
 
       {isLoading ? (
-        <div className="space-y-1.5">
-          <div className="h-12 animate-pulse rounded-lg bg-muted/70" />
-          <div className="h-12 animate-pulse rounded-lg bg-muted/50" />
+        <div className="flex flex-col gap-2" aria-busy="true" aria-label="Cargando el Pasaporte">
+          <div className="h-16 rounded-md bg-muted" />
+          <div className="h-16 rounded-md bg-muted" />
         </div>
       ) : items.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-border/80 px-3 py-3 text-xs text-muted-foreground">
-          Sin recuerdos fijados. Los datos protegidos del Pasaporte siempre entran al contexto.
-        </div>
+        <p className="rounded-md border border-dashed border-border px-3 py-3 text-caption text-muted-foreground">
+          Sin fijados. Fija un recuerdo desde el inspector o el Armario y entrará en cada respuesta.
+        </p>
       ) : (
-        <ul className="space-y-1.5">
+        <ul className="flex flex-col gap-2">
           {items.map((item) => (
             <li
               key={item.id}
-              className="group flex items-start justify-between gap-1.5 rounded-lg border border-indigo-200/70 bg-indigo-50/45 px-2.5 py-2 text-xs"
+              className="flex items-start gap-1 rounded-md border border-violet/40 bg-background py-1 pr-1 pl-3"
             >
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
-                  <Pin className="size-3 shrink-0 text-indigo-600" />
-                  <p className="truncate font-medium text-foreground">{item.summary}</p>
-                </div>
+              <div className="min-w-0 flex-1 py-2">
+                <p className="text-caption text-pretty">
+                  <span className="font-semibold tabular">{item.id}</span> · {item.summary}
+                </p>
                 {item.tokens !== undefined && (
-                  <p className="mt-0.5 text-[11px] text-muted-foreground">
-                    {item.tokens} tok · protegido
+                  <p className="text-caption text-muted-foreground tabular">
+                    {formatTokens(item.tokens)} · siempre entra
                   </p>
                 )}
               </div>
-
               {onUnpin && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <button
-                      type="button"
-                      onClick={() => onUnpin(item.id)}
-                      className="rounded p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 hover:bg-indigo-100 hover:text-indigo-700 cursor-pointer"
-                      aria-label={`Quitar ${item.summary} del Pasaporte`}
-                    >
-                      <PinOff className="size-3" />
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent>Quitar del Pasaporte</TooltipContent>
-                </Tooltip>
+                <button
+                  type="button"
+                  onClick={() => onUnpin(item.id)}
+                  className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-standard hover:bg-muted hover:text-foreground"
+                  aria-label={`Quitar ${item.id} del Pasaporte`}
+                >
+                  <PinOff className="size-4" aria-hidden="true" />
+                </button>
               )}
             </li>
           ))}

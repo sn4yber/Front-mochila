@@ -1,7 +1,8 @@
 import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 
+import { RealDataNotice } from '@/components/common/RealDataNotice';
+import { SampleStamp } from '@/components/common/SampleStamp';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
   SelectContent,
@@ -9,133 +10,139 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  ChatComposer,
-  type ProviderOptionView,
-} from '@/features/chat/components/ChatComposer';
-import {
-  ChatMessageList,
-  type ChatMessageView,
-} from '@/features/chat/components/ChatMessageList';
+import { ChatComposer } from '@/features/chat/components/ChatComposer';
+import { ChatMessageList, type ChatTurnView } from '@/features/chat/components/ChatMessageList';
 import {
   ChatWelcomeScreen,
   type PromptSuggestionView,
 } from '@/features/chat/components/ChatWelcomeScreen';
-
-export interface TurnOptionView {
-  readonly id: string;
-  readonly label: string;
-}
+import { SectionHeader } from '@/features/workspace/components/SectionHeader';
 
 interface ChatPanelProps {
-  sessionTitle?: string;
-  messages?: readonly ChatMessageView[];
-  suggestions?: readonly PromptSuggestionView[];
-  turns?: readonly TurnOptionView[];
-  selectedTurnId?: string | null;
-  providers?: readonly ProviderOptionView[];
-  selectedProviderId?: string;
-  tokenBudget?: number | null;
-  isConnected?: boolean;
-  isSending?: boolean;
+  titleId: string;
+  corpusName?: string;
+  turns: readonly ChatTurnView[];
+  suggestions: readonly PromptSuggestionView[];
+  selectedTurnId: string | null;
+  tokenBudget: number | null;
+  isReady: boolean;
+  isSending: boolean;
+  isExample: boolean;
+  showRealNotice: boolean;
   inspectorOpen: boolean;
+  onOpenMenu: () => void;
   onToggleInspector: () => void;
-  onSelectTurn?: (turnId: string) => void;
-  onChangeProvider?: (providerId: string) => void;
-  onSendMessage?: (message: string) => void | Promise<void>;
+  onSelectTurn: (turnId: string) => void;
+  onInspectTurn: (turnId: string) => void;
+  onSendMessage: (message: string) => void | Promise<void>;
+  onUseExample: () => void;
 }
 
 export function ChatPanel({
-  sessionTitle = 'Chat',
-  messages = [],
-  suggestions = [],
-  turns = [],
-  selectedTurnId = null,
-  providers = [],
-  selectedProviderId,
-  tokenBudget = null,
-  isConnected = false,
-  isSending = false,
+  titleId,
+  corpusName,
+  turns,
+  suggestions,
+  selectedTurnId,
+  tokenBudget,
+  isReady,
+  isSending,
+  isExample,
+  showRealNotice,
   inspectorOpen,
+  onOpenMenu,
   onToggleInspector,
   onSelectTurn,
-  onChangeProvider,
+  onInspectTurn,
   onSendMessage,
+  onUseExample,
 }: ChatPanelProps) {
+  const turnSelect =
+    turns.length > 0 && !showRealNotice ? (
+      <Select value={selectedTurnId ?? undefined} onValueChange={onSelectTurn}>
+        <SelectTrigger className="w-full sm:w-44" aria-label="Turno activo en el inspector">
+          <SelectValue placeholder="Turno activo" />
+        </SelectTrigger>
+        <SelectContent>
+          {turns.map((turn) => (
+            <SelectItem key={turn.id} value={turn.id}>
+              Turno {turn.number}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+
   return (
-    <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      {/* Cabecera superior con selector de turno activo y toggle de inspector */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 px-5 pl-14 lg:pl-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <h1 className="truncate text-sm font-semibold text-foreground">{sessionTitle}</h1>
-
-          {turns.length > 0 && onSelectTurn && (
-            <Select
-              value={selectedTurnId ?? undefined}
-              onValueChange={onSelectTurn}
+    <section aria-labelledby={titleId} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <SectionHeader
+        title="Chat"
+        titleId={titleId}
+        subtitle={corpusName ? `Memoria: ${corpusName}` : undefined}
+        onOpenMenu={onOpenMenu}
+        actions={
+          <>
+            {/* En 1280 px el inspector ya muestra el sello; aquí solo cuando hay espacio. */}
+            {isExample && !showRealNotice && (
+              <SampleStamp className="hidden md:inline-flex xl:hidden 2xl:inline-flex" />
+            )}
+            {turnSelect && <div className="hidden sm:block">{turnSelect}</div>}
+            <Button
+              variant="outline"
+              size="icon"
+              className="xl:size-auto xl:px-3"
+              onClick={onToggleInspector}
+              aria-expanded={inspectorOpen}
+              aria-controls="inspector"
+              aria-label={inspectorOpen ? 'Cerrar el inspector' : 'Abrir el inspector'}
             >
-              <SelectTrigger className="h-7 w-36 text-xs" aria-label="Selector de turno activo">
-                <SelectValue placeholder="Turno activo" />
-              </SelectTrigger>
-              <SelectContent>
-                {turns.map((turn) => (
-                  <SelectItem key={turn.id} value={turn.id}>
-                    {turn.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+              {inspectorOpen ? (
+                <PanelRightClose className="size-5" aria-hidden="true" />
+              ) : (
+                <PanelRightOpen className="size-5" aria-hidden="true" />
+              )}
+              <span className="hidden text-caption xl:inline">Inspector</span>
+            </Button>
+          </>
+        }
+      />
+
+      {turnSelect && (
+        <div className="flex items-center gap-3 border-b border-border px-4 py-2 sm:hidden">
+          <div className="flex-1">{turnSelect}</div>
+          {isExample && <SampleStamp />}
         </div>
+      )}
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleInspector}
-          className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          {inspectorOpen ? (
-            <>
-              <PanelRightClose className="size-4" />
-              <span className="hidden md:inline">Ocultar inspector</span>
-            </>
-          ) : (
-            <>
-              <PanelRightOpen className="size-4" />
-              <span className="hidden md:inline">Inspector Mochila</span>
-            </>
-          )}
-        </Button>
-      </header>
-
-      {/* Area central: bienvenida o conversacion */}
-      <ScrollArea className="flex-1">
-        {messages.length === 0 ? (
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {showRealNotice ? (
+          <div className="mx-auto max-w-3xl p-4 sm:p-6">
+            <RealDataNotice onUseExample={onUseExample} />
+          </div>
+        ) : turns.length === 0 ? (
           <ChatWelcomeScreen
             suggestions={suggestions}
-            disabled={!isConnected || isSending}
-            onSelectSuggestion={onSendMessage}
+            disabled={!isReady || isSending}
+            onSelectSuggestion={(prompt) => void onSendMessage(prompt)}
           />
         ) : (
           <ChatMessageList
-            messages={messages}
+            turns={turns}
             selectedTurnId={selectedTurnId}
             isSending={isSending}
-            onSelectTurn={onSelectTurn}
+            onInspectTurn={onInspectTurn}
           />
         )}
-      </ScrollArea>
+      </div>
 
-      {/* Composer inferior */}
-      <ChatComposer
-        disabled={!isConnected}
-        isSending={isSending}
-        tokenBudget={tokenBudget}
-        providers={providers}
-        selectedProviderId={selectedProviderId}
-        onChangeProvider={onChangeProvider}
-        onSend={onSendMessage}
-      />
+      {!showRealNotice && (
+        <ChatComposer
+          disabled={!isReady}
+          isSending={isSending}
+          tokenBudget={tokenBudget}
+          onSend={onSendMessage}
+        />
+      )}
     </section>
   );
 }

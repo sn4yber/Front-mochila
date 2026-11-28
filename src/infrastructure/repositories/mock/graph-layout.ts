@@ -66,6 +66,8 @@ export function buildEdges(items: readonly LayoutInput[]): GraphEdge[] {
 function detectCommunities(ids: readonly string[], edges: readonly GraphEdge[]): Map<string, number> {
   const neighbors = new Map<string, Array<{ id: string; weight: number }>>(ids.map((id) => [id, []]));
   for (const edge of edges) {
+    // Una arista sin parecido (peso 0) mantiene el grafo conectado, pero no forma comunidad.
+    if (edge.weight <= 0) continue;
     neighbors.get(edge.source)?.push({ id: edge.target, weight: edge.weight });
     neighbors.get(edge.target)?.push({ id: edge.source, weight: edge.weight });
   }

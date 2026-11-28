@@ -26,6 +26,8 @@ export interface UseMochilaResult {
   readonly passport: readonly Memory[];
   /** Recuerdos archivados (Armario). */
   readonly archived: readonly Memory[];
+  /** Referencias marcadas por quien pregunta, por id de turno. */
+  readonly references: Readonly<Record<string, readonly string[]>>;
   ask(question: string): Promise<void>;
   selectTurn(turnId: string): void;
   setBudget(budget: number): void;
@@ -248,6 +250,7 @@ export function useMochila(repository: MochilaRepository, corpusId = 'hackathon'
     overrides,
     passport,
     archived,
+    references,
     ask,
     selectTurn: setSelectedTurnId,
     setBudget,

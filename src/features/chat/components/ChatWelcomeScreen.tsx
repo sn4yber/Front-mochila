@@ -1,12 +1,13 @@
-import { Backpack } from 'lucide-react';
-
-import { Badge } from '@/components/ui/badge';
+import { ArrowRight } from 'lucide-react';
 
 export interface PromptSuggestionView {
   readonly id: string;
+  /** Nombre del escenario. */
   readonly title: string;
+  /** Qué muestra el escenario. */
+  readonly description: string;
+  /** Texto de la pregunta que se envía. */
   readonly prompt: string;
-  readonly tag?: string;
 }
 
 interface ChatWelcomeScreenProps {
@@ -15,61 +16,55 @@ interface ChatWelcomeScreenProps {
   onSelectSuggestion?: (prompt: string) => void;
 }
 
+/** Bienvenida alineada a la izquierda: eslogan, qué hace la Mochila y 4 escenarios. */
 export function ChatWelcomeScreen({
   suggestions = [],
   disabled = false,
   onSelectSuggestion,
 }: ChatWelcomeScreenProps) {
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-14rem)] max-w-2xl flex-col items-center justify-center px-6 py-10 text-center">
-      <div className="flex flex-wrap items-center justify-center gap-3">
-        <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-          Empaca tu contexto con
-        </h2>
-        <span className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-3 py-1.5 text-2xl font-bold text-white shadow-xs sm:text-3xl">
-          <Backpack className="size-6" />
-          MOCHILA
-        </span>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
+      <div className="flex max-w-prose flex-col gap-3">
+        <h2 className="text-heading font-semibold text-balance sm:text-display">Lleva solo lo importante.</h2>
+        <p className="text-body text-muted-foreground">
+          Antes de cada respuesta, la Mochila decide qué recuerdos entran al contexto, cuáles quedan
+          fuera y cuáles se archivan sin borrarse. Lo que fijas en el Pasaporte entra siempre.
+        </p>
       </div>
 
-      <p className="mt-3 max-w-lg text-sm leading-relaxed text-muted-foreground">
-        Antes de cada respuesta, MOCHILA decide que recuerdos entran al contexto, protege siempre
-        tu Pasaporte y guarda en el armario lo que sobra sin borrarlo.
-      </p>
-
       {suggestions.length > 0 && onSelectSuggestion ? (
-        <div className="mt-8 w-full text-left">
-          <p className="mb-2.5 text-xs font-medium text-muted-foreground">
-            Escenarios disponibles:
-          </p>
-          <div className="grid gap-3 sm:grid-cols-3">
+        <section aria-labelledby="escenarios-titulo" className="flex flex-col gap-3">
+          <h3 id="escenarios-titulo" className="text-caption font-semibold text-muted-foreground">
+            Prueba un escenario con las bases del hackathon
+          </h3>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {suggestions.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={disabled}
-                onClick={() => onSelectSuggestion(item.prompt)}
-                className="flex flex-col justify-between rounded-xl border border-border/80 bg-muted/35 p-3.5 text-left transition-all hover:border-indigo-300 hover:bg-background hover:shadow-xs disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-              >
-                <div>
-                  {item.tag && (
-                    <Badge variant="pinned" className="mb-2">
-                      {item.tag}
-                    </Badge>
-                  )}
-                  <p className="text-xs font-semibold text-foreground">{item.title}</p>
-                  <p className="mt-1 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground">
-                    {item.prompt}
-                  </p>
-                </div>
-              </button>
+              <li key={item.id}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onSelectSuggestion(item.prompt)}
+                  className="group flex h-full w-full cursor-pointer flex-col items-start gap-2 rounded-lg border border-border bg-card p-4 text-left transition-colors duration-150 ease-standard hover:border-primary disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <span className="text-caption font-semibold text-muted-foreground">{item.title}</span>
+                  <span className="text-body font-semibold text-pretty">{item.prompt}</span>
+                  <span className="text-caption text-muted-foreground text-pretty">{item.description}</span>
+                  <span className="mt-auto inline-flex items-center gap-1 pt-1 text-caption font-semibold text-primary">
+                    Preguntar
+                    <ArrowRight
+                      className="size-4 motion-safe:transition-transform motion-safe:duration-150 motion-safe:ease-standard motion-safe:group-hover:translate-x-1"
+                      aria-hidden="true"
+                    />
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       ) : (
-        <div className="mt-8 w-full max-w-lg rounded-xl border border-dashed border-border/80 bg-muted/25 px-4 py-3 text-xs text-muted-foreground">
-          Los escenarios y prompts sugeridos se cargaran cuando se conecte el backend.
-        </div>
+        <p className="rounded-lg border border-dashed border-border p-4 text-caption text-muted-foreground">
+          Escribe una pregunta abajo para ver qué empaca la Mochila.
+        </p>
       )}
     </div>
   );
