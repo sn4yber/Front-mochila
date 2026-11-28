@@ -1,0 +1,11 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MochilaWorkspace } from '@/features/workspace/MochilaWorkspace';
+---
+
+<BaseLayout
+  title="MEMO · Compresor de contexto"
+  description="Sube un PDF, Word o documento largo y comprime el contexto con TextRank, BM25 y MMR antes de enviarlo a Gemini."
+>
+  <MochilaWorkspace client:load initialSection="context" />
+</BaseLayout>

@@ -1,188 +1,257 @@
+import * as React from 'react';
 import {
   Archive,
-  Backpack,
+  FileText,
   GitCompareArrows,
   MessageSquare,
-  MessageSquarePlus,
+  Moon,
+  Sun,
+  Trash2,
 } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { MemoLogo } from '@/components/common/MemoLogo';
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Separator } from '@/components/ui/separator';
 import {
-  ChatSessionList,
-  type ChatSessionItemView,
-} from '@/features/workspace/components/ChatSessionList';
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+import { AdaptiveProfileCard } from '@/features/workspace/components/AdaptiveProfileCard';
 import {
   PassportSection,
   type PassportMemoryView,
 } from '@/features/workspace/components/PassportSection';
 import { TokenBudgetCard } from '@/features/workspace/components/TokenBudgetCard';
+import { useTheme } from '@/hooks/use-theme';
+import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
-export type WorkspaceSection = 'chat' | 'archive' | 'compare';
+export type WorkspaceSection = 'chat' | 'archive' | 'compare' | 'context';
 
 interface AppSidebarProps {
   activeSection: WorkspaceSection;
-  connectionLabel?: string;
-  isConnected?: boolean;
-  sessions?: readonly ChatSessionItemView[];
-  activeSessionId?: string | null;
-  passportItems?: readonly PassportMemoryView[];
-  archivedCount?: number | null;
-  usedTokens?: number | null;
-  tokenBudget?: number | null;
-  budgetPresets?: readonly number[];
-  isLoadingSessions?: boolean;
-  isLoadingPassport?: boolean;
+  modelo: string;
+  profile: string;
+  totalMemories: number;
+  turnCount: number;
+  passportItems: readonly PassportMemoryView[];
+  archivedCount: number | null;
+  usedTokens: number | null;
+  pinnedTokens: number;
+  tokenBudget: number;
+  isLoading: boolean;
+  isClearing: boolean;
   onSelectSection: (section: WorkspaceSection) => void;
-  onNewChat?: () => void;
-  onSelectSession?: (sessionId: string) => void;
-  onUnpinPassportItem?: (id: string) => void;
-  onAddPassportItem?: () => void;
-  onChangeBudget?: (nextBudget: number) => void;
+  onUnpinPassportItem: (id: string) => void;
+  onClearAll: () => Promise<void>;
+  className?: string;
 }
+
+const GENERAL_NAV: ReadonlyArray<{
+  id: WorkspaceSection;
+  label: string;
+  icon: typeof MessageSquare;
+}> = [{ id: 'chat', label: 'Chat', icon: MessageSquare }];
+
+const SPECIFIC_NAV: ReadonlyArray<{
+  id: WorkspaceSection;
+  label: string;
+  icon: typeof MessageSquare;
+}> = [
+  { id: 'archive', label: 'Armario', icon: Archive },
+  { id: 'compare', label: 'Comparar', icon: GitCompareArrows },
+  { id: 'context', label: 'Compresor', icon: FileText },
+];
 
 export function AppSidebar({
   activeSection,
-  connectionLabel = 'Sin API',
-  isConnected = false,
-  sessions = [],
-  activeSessionId = null,
-  passportItems = [],
-  archivedCount = null,
-  usedTokens = null,
-  tokenBudget = null,
-  budgetPresets = [],
-  isLoadingSessions = false,
-  isLoadingPassport = false,
+  modelo,
+  profile,
+  totalMemories,
+  turnCount,
+  passportItems,
+  archivedCount,
+  usedTokens,
+  pinnedTokens,
+  tokenBudget,
+  isLoading,
+  isClearing,
   onSelectSection,
-  onNewChat,
-  onSelectSession,
   onUnpinPassportItem,
-  onAddPassportItem,
-  onChangeBudget,
+  onClearAll,
+  className,
 }: AppSidebarProps) {
-  return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border/80 bg-sidebar text-sidebar-foreground">
-      {/* Cabecera de marca */}
-      <div className="flex items-center justify-between px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-            <Backpack className="size-4" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">MOCHILA</p>
-            <p className="text-[11px] text-muted-foreground">Memoria y Tokens</p>
-          </div>
-        </div>
-        <Badge variant={isConnected ? 'packed' : 'muted'} className="text-[10px]">
-          {connectionLabel}
-        </Badge>
-      </div>
+  const { theme, toggle: toggleTheme } = useTheme();
+  const [confirmOpen, setConfirmOpen] = React.useState(false);
 
-      {/* Navegacion principal */}
-      <nav aria-label="Navegacion principal" className="space-y-1 px-3 pb-3">
+  const handleConfirmClear = async () => {
+    await onClearAll();
+    setConfirmOpen(false);
+  };
+
+  return (
+    <div className={cn('flex h-full w-full flex-col bg-sidebar text-sidebar-foreground', className)}>
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3 pr-14 lg:pr-3">
+        <MemoLogo />
+        <div className="min-w-0 flex-1">
+          <p className="text-title font-semibold">MEMO</p>
+          <p className="text-caption text-muted-foreground">Recuerda lo importante</p>
+        </div>
         <Button
           variant="outline"
-          size="sm"
-          className="mb-2 w-full justify-start gap-2 bg-background font-medium shadow-2xs"
-          onClick={() => {
-            onNewChat?.();
-            onSelectSection('chat');
-          }}
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
         >
-          <MessageSquarePlus className="size-4 text-muted-foreground" />
-          Nuevo chat
+          {theme === 'dark' ? (
+            <Sun className="size-5" aria-hidden="true" />
+          ) : (
+            <Moon className="size-5" aria-hidden="true" />
+          )}
         </Button>
+      </div>
 
-        <button
-          type="button"
-          onClick={() => onSelectSection('chat')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'chat'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <MessageSquare className="size-3.5" />
-            Chat + Mochila
-          </span>
-        </button>
+      <nav aria-label="Secciones" className="flex flex-col gap-3 border-b border-border px-3 pb-3">
+        <div className="flex flex-col gap-1">
+          <p className="px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            General
+          </p>
+          <ul className="flex flex-col gap-1">
+            {GENERAL_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onSelectSection(item.id)}
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
+                      isActive
+                        ? 'bg-primary-soft text-primary'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="size-4" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
 
-        <button
-          type="button"
-          onClick={() => onSelectSection('archive')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'archive'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <Archive className="size-3.5" />
-            Armario (Archivo)
-          </span>
-          {archivedCount !== null && (
-            <Badge variant="muted" className="h-5 px-1.5 text-[10px]">
-              {archivedCount}
-            </Badge>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onSelectSection('compare')}
-          className={cn(
-            'flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-xs font-medium transition-colors cursor-pointer',
-            activeSection === 'compare'
-              ? 'bg-accent text-foreground'
-              : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <GitCompareArrows className="size-3.5" />
-            Top-K vs Mochila
-          </span>
-        </button>
+        <div className="flex flex-col gap-1">
+          <p className="px-3 text-[0.6875rem] font-semibold tracking-wide text-muted-foreground uppercase">
+            Herramientas específicas
+          </p>
+          <ul className="flex flex-col gap-1">
+            {SPECIFIC_NAV.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeSection === item.id;
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-current={isActive ? 'page' : undefined}
+                    onClick={() => onSelectSection(item.id)}
+                    className={cn(
+                      'flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md px-3 text-caption font-semibold transition-colors duration-150 ease-standard',
+                      isActive
+                        ? 'bg-primary-soft text-primary'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )}
+                  >
+                    <span className="flex items-center gap-2">
+                      <Icon className="size-4" aria-hidden="true" />
+                      {item.label}
+                    </span>
+                    {item.id === 'archive' && archivedCount !== null && (
+                      <span className="tabular" aria-label={`${archivedCount} archivados`}>
+                        {archivedCount}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </nav>
 
-      <Separator />
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <TokenBudgetCard
+          modelo={modelo}
+          usedTokens={usedTokens}
+          pinnedTokens={pinnedTokens}
+          budget={tokenBudget}
+          isLoading={isLoading}
+        />
 
-      {/* Pasaporte + Lista de chats */}
-      <ScrollArea className="flex-1 px-3 py-3">
+        <AdaptiveProfileCard profile={profile} isLoading={isLoading} />
+
         <PassportSection
           items={passportItems}
-          isLoading={isLoadingPassport}
+          isLoading={isLoading}
           onUnpin={onUnpinPassportItem}
-          onAdd={onAddPassportItem}
         />
 
-        <ChatSessionList
-          sessions={sessions}
-          activeSessionId={activeSessionId}
-          isLoading={isLoadingSessions}
-          onSelectSession={(sessionId) => {
-            onSelectSession?.(sessionId);
-            onSelectSection('chat');
-          }}
-        />
-      </ScrollArea>
+        <section
+          aria-label="Resumen de memoria"
+          className="mt-auto flex flex-col gap-2 border-t border-border pt-4"
+        >
+          <p className="px-1 text-caption text-muted-foreground tabular">
+            {plural(totalMemories, 'recuerdo guardado', 'recuerdos guardados')} ·{' '}
+            {plural(turnCount, 'turno', 'turnos')}
+          </p>
 
-      {/* Tarjeta de presupuesto de tokens */}
-      <div className="border-t border-border/80 p-3">
-        <TokenBudgetCard
-          usedTokens={usedTokens}
-          budget={tokenBudget}
-          presets={budgetPresets}
-          disabled={!isConnected}
-          onChangeBudget={onChangeBudget}
-        />
+          <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+            <DialogTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={isLoading || isClearing || (totalMemories === 0 && turnCount === 0 && !profile)}
+                className="w-full justify-start text-destructive hover:border-destructive hover:text-destructive"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Reiniciar memoria
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>¿Borrar toda la memoria del servidor?</DialogTitle>
+                <DialogDescription>
+                  Esta acción llama a DELETE /api/memoria y elimina todos los recuerdos guardados,
+                  el perfil adaptativo y el historial reciente. No se puede deshacer.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <DialogClose asChild>
+                  <Button variant="outline" disabled={isClearing}>
+                    Cancelar
+                  </Button>
+                </DialogClose>
+                <Button
+                  variant="destructive"
+                  disabled={isClearing}
+                  onClick={() => void handleConfirmClear()}
+                >
+                  {isClearing ? 'Borrando…' : 'Sí, borrar todo'}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        </section>
       </div>
-    </aside>
+    </div>
   );
 }

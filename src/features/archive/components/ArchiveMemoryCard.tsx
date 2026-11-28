@@ -1,18 +1,15 @@
 import { ArchiveRestore, Pin } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { MemoryStatusIcon } from '@/components/common/MemoryStatusIcon';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
+import { formatTokens } from '@/lib/format';
 
 export interface ArchivedMemoryView {
   readonly id: string;
-  readonly summary: string;
   readonly content: string;
-  readonly tokens?: number;
-  readonly archivedReason?: string;
-  readonly bm25?: number;
-  readonly textRank?: number;
-  readonly lowScoreStreak?: number;
+  readonly source: string;
+  readonly tokens: number;
+  readonly archivedReason: string;
 }
 
 interface ArchiveMemoryCardProps {
@@ -22,86 +19,33 @@ interface ArchiveMemoryCardProps {
   onPin?: (id: string) => void;
 }
 
-export function ArchiveMemoryCard({
-  memory,
-  isUpdating = false,
-  onRestore,
-  onPin,
-}: ArchiveMemoryCardProps) {
+export function ArchiveMemoryCard({ memory, isUpdating = false, onRestore, onPin }: ArchiveMemoryCardProps) {
   return (
-    <Card className="gap-2 py-3.5">
-      <CardContent className="space-y-2.5">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Badge variant="muted">En armario</Badge>
-              {memory.tokens !== undefined && (
-                <span className="text-[11px] font-medium text-muted-foreground">
-                  {memory.tokens} tok
-                </span>
-              )}
-            </div>
-            <h3 className="text-sm font-semibold text-foreground">{memory.summary}</h3>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {onRestore && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={isUpdating}
-                className="h-7 gap-1.5 text-xs"
-                onClick={() => onRestore(memory.id)}
-              >
-                <ArchiveRestore className="size-3.5" />
-                Restaurar
-              </Button>
-            )}
-            {onPin && (
-              <Button
-                variant="ghost"
-                size="sm"
-                disabled={isUpdating}
-                className="h-7 gap-1.5 text-xs text-indigo-700 hover:bg-indigo-50 hover:text-indigo-800"
-                onClick={() => onPin(memory.id)}
-              >
-                <Pin className="size-3.5" />
-                Fijar
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <p className="text-xs leading-relaxed text-muted-foreground">{memory.content}</p>
-
-        {memory.archivedReason && (
-          <p className="rounded-md bg-muted/55 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-            {memory.archivedReason}
+    <li className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 duration-200">
+      <div className="flex items-start gap-3">
+        <MemoryStatusIcon status="archived" className="mt-1" />
+        <div className="min-w-0 flex-1">
+          <p className="text-caption text-muted-foreground tabular">
+            <span className="font-semibold">{memory.id}</span> · {formatTokens(memory.tokens)} · {memory.source}
           </p>
+          <p className="mt-1 text-body text-pretty">{memory.content}</p>
+          <p className="mt-1 text-caption text-muted-foreground">{memory.archivedReason}</p>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {onRestore && (
+          <Button variant="outline" size="sm" disabled={isUpdating} onClick={() => onRestore(memory.id)}>
+            <ArchiveRestore className="size-4" aria-hidden="true" />
+            Restaurar {memory.id}
+          </Button>
         )}
-
-        {(memory.bm25 !== undefined ||
-          memory.textRank !== undefined ||
-          memory.lowScoreStreak !== undefined) && (
-          <div className="flex flex-wrap items-center gap-4 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
-            {memory.bm25 !== undefined && (
-              <span>
-                BM25: <strong className="text-foreground">{memory.bm25.toFixed(2)}</strong>
-              </span>
-            )}
-            {memory.textRank !== undefined && (
-              <span>
-                TextRank: <strong className="text-foreground">{memory.textRank.toFixed(2)}</strong>
-              </span>
-            )}
-            {memory.lowScoreStreak !== undefined && (
-              <span>
-                Turnos bajos: <strong className="text-foreground">{memory.lowScoreStreak}</strong>
-              </span>
-            )}
-          </div>
+        {onPin && (
+          <Button variant="quiet" size="sm" disabled={isUpdating} onClick={() => onPin(memory.id)}>
+            <Pin className="size-4" aria-hidden="true" />
+            Fijar en el Pasaporte
+          </Button>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </li>
   );
 }

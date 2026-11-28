@@ -1,0 +1,11 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro';
+import { MochilaWorkspace } from '@/features/workspace/MochilaWorkspace';
+---
+
+<BaseLayout
+  title="MEMO · Armario de recuerdos"
+  description="Consulta, restaura o fija en el Pasaporte los recuerdos archivados de MEMO sin perder información."
+>
+  <MochilaWorkspace client:load initialSection="archive" />
+</BaseLayout>

@@ -1,7 +1,7 @@
 import * as React from 'react';
-import { Backpack, CheckCircle2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 export interface TraceStepView {
   readonly id: string;
@@ -13,7 +13,6 @@ export interface TraceStepView {
 export interface PackingTraceView {
   readonly summary: string;
   readonly steps: readonly TraceStepView[];
-  readonly badges?: readonly string[];
 }
 
 interface PackingTraceAccordionProps {
@@ -21,60 +20,48 @@ interface PackingTraceAccordionProps {
   defaultOpen?: boolean;
 }
 
-export function PackingTraceAccordion({
-  trace,
-  defaultOpen = false,
-}: PackingTraceAccordionProps) {
+/** Traza colapsable de cómo empacó la Mochila. */
+export function PackingTraceAccordion({ trace, defaultOpen = false }: PackingTraceAccordionProps) {
   const [open, setOpen] = React.useState(defaultOpen);
+  const panelId = React.useId();
 
   return (
-    <div className="mb-3 rounded-xl border border-border/75 bg-muted/35 text-xs">
+    <div className="rounded-md border border-border">
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
-        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors hover:bg-muted/60 cursor-pointer"
+        aria-controls={panelId}
+        className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 py-2 text-left transition-colors duration-150 ease-standard hover:bg-muted"
       >
-        <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-          {open ? (
-            <ChevronDown className="size-3.5 shrink-0" />
-          ) : (
-            <ChevronRight className="size-3.5 shrink-0" />
-          )}
-          <Backpack className="size-3.5 shrink-0 text-indigo-600" />
-          <span className="font-medium text-foreground">{trace.summary}</span>
-          {trace.badges?.map((label) => (
-            <Badge key={label} variant="muted" className="h-5 text-[10px]">
-              {label}
-            </Badge>
-          ))}
-        </div>
-        <span className="shrink-0 text-[11px] text-muted-foreground">
+        <span className="text-caption font-semibold">{trace.summary}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
           {open ? 'Ocultar pasos' : 'Ver pasos'}
+          <ChevronDown
+            className={cn(
+              'size-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-standard',
+              open && 'rotate-180',
+            )}
+            aria-hidden="true"
+          />
         </span>
       </button>
 
-      {open && trace.steps.length > 0 && (
-        <div className="space-y-2 border-t border-border/70 px-3 py-2.5">
-          {trace.steps.map((step) => (
-            <div key={step.id} className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-2">
-                <CheckCircle2 className="mt-0.5 size-3.5 shrink-0 text-emerald-600" />
-                <div>
-                  <p className="font-medium text-foreground">{step.label}</p>
-                  {step.detail && (
-                    <p className="text-[11px] text-muted-foreground">{step.detail}</p>
-                  )}
-                </div>
+      {open && (
+        <ol id={panelId} className="flex flex-col gap-3 border-t border-border px-3 py-3 animate-in fade-in-0 duration-150">
+          {trace.steps.map((step, index) => (
+            <li key={step.id} className="grid grid-cols-[20px_minmax(0,1fr)] gap-x-2">
+              <Check className="mt-0.5 size-4 text-state-in" aria-hidden="true" />
+              <div className="min-w-0">
+                <p className="text-caption font-semibold">
+                  {index + 1}. {step.label}
+                </p>
+                {step.detail && <p className="text-caption text-muted-foreground">{step.detail}</p>}
+                {step.metric && <p className="text-caption font-semibold tabular">{step.metric}</p>}
               </div>
-              {step.metric && (
-                <Badge variant="muted" className="h-5 shrink-0 text-[10px]">
-                  {step.metric}
-                </Badge>
-              )}
-            </div>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </div>
   );

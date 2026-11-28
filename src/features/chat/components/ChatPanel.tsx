@@ -1,7 +1,6 @@
-import { PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { Loader2, PanelRightClose, PanelRightOpen, RefreshCw } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   Select,
   SelectContent,
@@ -9,131 +8,145 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import {
-  ChatComposer,
-  type ProviderOptionView,
-} from '@/features/chat/components/ChatComposer';
-import {
-  ChatMessageList,
-  type ChatMessageView,
-} from '@/features/chat/components/ChatMessageList';
-import {
-  ChatWelcomeScreen,
-  type PromptSuggestionView,
-} from '@/features/chat/components/ChatWelcomeScreen';
-
-export interface TurnOptionView {
-  readonly id: string;
-  readonly label: string;
-}
+import { ChatComposer } from '@/features/chat/components/ChatComposer';
+import { ChatMessageList, type ChatTurnView } from '@/features/chat/components/ChatMessageList';
+import { ChatWelcomeScreen } from '@/features/chat/components/ChatWelcomeScreen';
+import { SectionHeader } from '@/features/workspace/components/SectionHeader';
+import type { WorkspaceSection } from '@/features/workspace/components/AppSidebar';
+import type { LoadStatus } from '@/hooks/use-mochila';
 
 interface ChatPanelProps {
-  sessionTitle?: string;
-  messages?: readonly ChatMessageView[];
-  suggestions?: readonly PromptSuggestionView[];
-  turns?: readonly TurnOptionView[];
-  selectedTurnId?: string | null;
-  providers?: readonly ProviderOptionView[];
-  selectedProviderId?: string;
-  tokenBudget?: number | null;
-  isConnected?: boolean;
-  isSending?: boolean;
+  titleId: string;
+  modelo: string;
+  status: LoadStatus;
+  turns: readonly ChatTurnView[];
+  selectedTurnId: string | null;
+  tokenBudget: number | null;
+  isSending: boolean;
+  isComparing: boolean;
   inspectorOpen: boolean;
+  onOpenMenu: () => void;
   onToggleInspector: () => void;
-  onSelectTurn?: (turnId: string) => void;
-  onChangeProvider?: (providerId: string) => void;
-  onSendMessage?: (message: string) => void | Promise<void>;
+  onSelectTurn: (turnId: string) => void;
+  onInspectTurn: (turnId: string) => void;
+  onCompareTurn: (turnId: string, question: string) => void;
+  onNavigateSection: (section: WorkspaceSection) => void;
+  onSendMessage: (message: string) => void | Promise<void>;
+  onRetry: () => void;
 }
 
 export function ChatPanel({
-  sessionTitle = 'Chat',
-  messages = [],
-  suggestions = [],
-  turns = [],
-  selectedTurnId = null,
-  providers = [],
-  selectedProviderId,
-  tokenBudget = null,
-  isConnected = false,
-  isSending = false,
+  titleId,
+  modelo,
+  status,
+  turns,
+  selectedTurnId,
+  tokenBudget,
+  isSending,
+  isComparing,
   inspectorOpen,
+  onOpenMenu,
   onToggleInspector,
   onSelectTurn,
-  onChangeProvider,
+  onInspectTurn,
+  onCompareTurn,
+  onNavigateSection,
   onSendMessage,
+  onRetry,
 }: ChatPanelProps) {
+  const turnSelect =
+    turns.length > 0 ? (
+      <Select value={selectedTurnId ?? undefined} onValueChange={onSelectTurn}>
+        <SelectTrigger className="w-full sm:w-44" aria-label="Turno activo en el inspector">
+          <SelectValue placeholder="Turno activo" />
+        </SelectTrigger>
+        <SelectContent>
+          {turns.map((turn) => (
+            <SelectItem key={turn.id} value={turn.id}>
+              Turno {turn.number}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    ) : null;
+
   return (
-    <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      {/* Cabecera superior con selector de turno activo y toggle de inspector */}
-      <header className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 px-5 pl-14 lg:pl-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <h1 className="truncate text-sm font-semibold text-foreground">{sessionTitle}</h1>
-
-          {turns.length > 0 && onSelectTurn && (
-            <Select
-              value={selectedTurnId ?? undefined}
-              onValueChange={onSelectTurn}
+    <section aria-labelledby={titleId} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <SectionHeader
+        title="Chat"
+        titleId={titleId}
+        subtitle={modelo ? `Vista general · ${modelo}` : 'Vista general'}
+        onOpenMenu={onOpenMenu}
+        actions={
+          <>
+            {turnSelect && <div className="hidden sm:block">{turnSelect}</div>}
+            <Button
+              variant="outline"
+              size="icon"
+              className="xl:w-auto xl:px-3"
+              onClick={onToggleInspector}
+              aria-expanded={inspectorOpen}
+              aria-controls="inspector"
+              aria-label={inspectorOpen ? 'Cerrar el inspector' : 'Abrir el inspector'}
             >
-              <SelectTrigger className="h-7 w-36 text-xs" aria-label="Selector de turno activo">
-                <SelectValue placeholder="Turno activo" />
-              </SelectTrigger>
-              <SelectContent>
-                {turns.map((turn) => (
-                  <SelectItem key={turn.id} value={turn.id}>
-                    {turn.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
+              {inspectorOpen ? (
+                <PanelRightClose className="size-5" aria-hidden="true" />
+              ) : (
+                <PanelRightOpen className="size-5" aria-hidden="true" />
+              )}
+              <span className="hidden text-caption xl:inline">Inspector</span>
+            </Button>
+          </>
+        }
+      />
+
+      {turnSelect && (
+        <div className="flex items-center gap-3 border-b border-border px-4 py-2 sm:hidden">
+          <div className="flex-1">{turnSelect}</div>
         </div>
+      )}
 
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={onToggleInspector}
-          className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
-        >
-          {inspectorOpen ? (
-            <>
-              <PanelRightClose className="size-4" />
-              <span className="hidden md:inline">Ocultar inspector</span>
-            </>
-          ) : (
-            <>
-              <PanelRightOpen className="size-4" />
-              <span className="hidden md:inline">Inspector Mochila</span>
-            </>
-          )}
-        </Button>
-      </header>
-
-      {/* Area central: bienvenida o conversacion */}
-      <ScrollArea className="flex-1">
-        {messages.length === 0 ? (
-          <ChatWelcomeScreen
-            suggestions={suggestions}
-            disabled={!isConnected || isSending}
-            onSelectSuggestion={onSendMessage}
-          />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        {status === 'loading' ? (
+          <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 px-4 py-10 sm:px-6">
+            <div className="flex items-center gap-2 text-body font-semibold">
+              <Loader2 className="size-5 motion-safe:animate-spin text-primary" aria-hidden="true" />
+              Conectando con el servidor de MEMO…
+            </div>
+            <p className="max-w-prose text-caption text-muted-foreground">
+              Si el servicio en Render estaba en reposo, la primera carga puede tardar unos
+              segundos en despertar.
+            </p>
+          </div>
+        ) : status === 'error' ? (
+          <div className="mx-auto flex max-w-3xl flex-col items-start gap-3 px-4 py-10 sm:px-6">
+            <p className="text-body font-semibold">No se pudo conectar con el servidor</p>
+            <p className="max-w-prose text-caption text-muted-foreground">
+              Verifica que el backend esté activo o vuelve a intentar en unos segundos.
+            </p>
+            <Button variant="outline" onClick={onRetry}>
+              <RefreshCw className="size-4" aria-hidden="true" />
+              Reintentar conexión
+            </Button>
+          </div>
+        ) : turns.length === 0 ? (
+          <ChatWelcomeScreen onNavigate={onNavigateSection} />
         ) : (
           <ChatMessageList
-            messages={messages}
+            turns={turns}
             selectedTurnId={selectedTurnId}
             isSending={isSending}
-            onSelectTurn={onSelectTurn}
+            isComparing={isComparing}
+            onInspectTurn={onInspectTurn}
+            onCompareTurn={onCompareTurn}
           />
         )}
-      </ScrollArea>
+      </div>
 
-      {/* Composer inferior */}
       <ChatComposer
-        disabled={!isConnected}
+        disabled={status !== 'ready'}
         isSending={isSending}
-        tokenBudget={tokenBudget}
-        providers={providers}
-        selectedProviderId={selectedProviderId}
-        onChangeProvider={onChangeProvider}
+        tokenBudget={status === 'ready' ? tokenBudget : null}
         onSend={onSendMessage}
       />
     </section>

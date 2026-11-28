@@ -1,9 +1,29 @@
 import type { HttpClient, HttpRequestOptions } from '@/core/contracts/http-client.contract';
-import { HttpError } from '@/core/errors/app-error';
+import { AppError, HttpError } from '@/core/errors/app-error';
 
 export interface FetchHttpClientConfig {
   baseUrl?: string;
   defaultHeaders?: Record<string, string>;
+}
+
+function extractBackendErrorMessage(raw: string, status: number, statusText: string): string {
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown; message?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+      if (typeof parsed.message === 'string' && parsed.message.trim()) {
+        return parsed.message.trim();
+      }
+    } catch {
+      // No es JSON: caemos al mensaje por estado HTTP.
+    }
+  }
+
+  if (status === 413) return 'El mensaje o texto supera el tamaño máximo permitido por el servidor.';
+  if (status === 502) return 'El servidor no pudo obtener respuesta de Gemini. Intenta de nuevo en unos segundos.';
+  return `Error del servidor (${status}${statusText ? ` ${statusText}` : ''}).`;
 }
 
 export class FetchHttpClient implements HttpClient {
@@ -76,23 +96,37 @@ export class FetchHttpClient implements HttpClient {
     body?: unknown,
     options?: HttpRequestOptions,
   ): Promise<TResponse> {
-    const response = await fetch(this.buildUrl(url, options?.params), {
-      method,
-      headers: {
-        ...this.defaultHeaders,
+    let response: Response;
+    try {
+      const headers: Record<string, string> = {
         ...options?.headers,
-      },
-      body: body !== undefined ? JSON.stringify(body) : undefined,
-      signal: options?.signal,
-    });
+      };
+      if (body !== undefined) {
+        headers['Content-Type'] = headers['Content-Type'] ?? this.defaultHeaders['Content-Type'];
+      }
+
+      response = await fetch(this.buildUrl(url, options?.params), {
+        method,
+        headers,
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: options?.signal,
+      });
+    } catch (cause) {
+      if (cause instanceof DOMException && cause.name === 'AbortError') {
+        throw new AppError('La petición fue cancelada o tardó demasiado.', 'REQUEST_ABORTED', undefined, cause);
+      }
+      throw new AppError(
+        'No pudimos conectar con el backend de MOCHILA. Si el servidor en Render estaba dormido, vuelve a intentar en unos segundos.',
+        'NETWORK_ERROR',
+        undefined,
+        cause,
+      );
+    }
 
     if (!response.ok) {
-      const errorPayload = await response.text().catch(() => '');
-      throw new HttpError(
-        `Request failed with status ${response.status}: ${response.statusText}`,
-        response.status,
-        errorPayload,
-      );
+      const rawPayload = await response.text().catch(() => '');
+      const message = extractBackendErrorMessage(rawPayload, response.status, response.statusText);
+      throw new HttpError(message, response.status, rawPayload);
     }
 
     if (response.status === 204) {

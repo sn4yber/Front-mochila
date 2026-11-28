@@ -1,26 +1,30 @@
 import * as React from 'react';
 import { Archive, Search } from 'lucide-react';
 
-import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import {
   ArchiveMemoryCard,
   type ArchivedMemoryView,
 } from '@/features/archive/components/ArchiveMemoryCard';
+import { SectionHeader } from '@/features/workspace/components/SectionHeader';
 
 interface ArchiveClosetViewProps {
-  memories?: readonly ArchivedMemoryView[];
-  isLoading?: boolean;
-  updatingId?: string | null;
-  onRestore?: (id: string) => void;
-  onPin?: (id: string) => void;
+  titleId: string;
+  memories: readonly ArchivedMemoryView[];
+  isLoading: boolean;
+  mutatingMemoryId?: string | null;
+  onOpenMenu: () => void;
+  onRestore: (id: string) => void;
+  onPin: (id: string) => void;
 }
 
+/** Armario: lo archivado se guarda sin borrarse y se puede restaurar o fijar en el backend real. */
 export function ArchiveClosetView({
-  memories = [],
-  isLoading = false,
-  updatingId = null,
+  titleId,
+  memories,
+  isLoading,
+  mutatingMemoryId = null,
+  onOpenMenu,
   onRestore,
   onPin,
 }: ArchiveClosetViewProps) {
@@ -31,71 +35,77 @@ export function ArchiveClosetView({
     if (!query) return memories;
     return memories.filter(
       (item) =>
-        item.summary.toLowerCase().includes(query) || item.content.toLowerCase().includes(query),
+        item.content.toLowerCase().includes(query) ||
+        item.id.toLowerCase().includes(query) ||
+        (item.source?.toLowerCase().includes(query) ?? false),
     );
   }, [memories, search]);
 
   return (
-    <section className="flex h-full min-w-0 flex-1 flex-col bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 px-6 py-4 pl-14 lg:pl-6">
-        <div>
-          <h1 className="text-sm font-semibold tracking-tight text-foreground">
-            Armario de Memoria (Sin Borrado)
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            Los recuerdos archivados se conservan aqui y pueden restaurarse a memoria activa o
-            fijarse en el Pasaporte.
+    <section aria-labelledby={titleId} className="flex h-full min-h-0 min-w-0 flex-1 flex-col bg-background">
+      <SectionHeader
+        title="Armario"
+        titleId={titleId}
+        subtitle="Lo archivado se guarda en el servidor sin borrarse"
+        onOpenMenu={onOpenMenu}
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-4 py-6 sm:px-6">
+          <p className="max-w-prose text-body text-muted-foreground">
+            Restaura un recuerdo (<code>/recuperar</code>) para que vuelva a competir por un lugar
+            en la mochila, o fíjalo para que entre siempre al Pasaporte.
           </p>
-        </div>
+          <div className="relative max-w-sm">
+            <label htmlFor="armario-buscar" className="sr-only">
+              Buscar en el Armario
+            </label>
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <Input
+              id="armario-buscar"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Buscar por texto, claves o id"
+              className="pl-9"
+              disabled={memories.length === 0}
+            />
+          </div>
 
-        <div className="relative w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar en el armario..."
-            className="h-8 pl-8 text-xs"
-            disabled={memories.length === 0}
-          />
-        </div>
-      </header>
-
-      <ScrollArea className="flex-1 px-6 py-5">
-        <div className="mx-auto max-w-4xl space-y-3">
           {isLoading ? (
-            <div className="space-y-3">
-              <div className="h-28 animate-pulse rounded-xl bg-muted/60" />
-              <div className="h-28 animate-pulse rounded-xl bg-muted/45" />
+            <div className="flex flex-col gap-3" aria-busy="true" aria-label="Cargando el Armario">
+              <div className="h-32 rounded-lg bg-muted" />
+              <div className="h-32 rounded-lg bg-muted" />
             </div>
           ) : filtered.length === 0 ? (
-            <Card className="border-dashed py-10 text-center">
-              <CardContent className="flex flex-col items-center gap-2">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground">
-                  <Archive className="size-5" />
-                </div>
-                <p className="text-sm font-semibold text-foreground">
-                  {memories.length === 0 ? 'Armario vacio' : 'Sin resultados para tu busqueda'}
-                </p>
-                <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
-                  {memories.length === 0
-                    ? 'Cuando se conecte el backend, los recuerdos archivados apareceran aqui listos para restaurarse o fijarse.'
-                    : 'Prueba con otro termino de busqueda.'}
-                </p>
-              </CardContent>
-            </Card>
+            <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-border p-6">
+              <Archive className="size-6 text-muted-foreground" aria-hidden="true" />
+              <p className="text-body font-semibold">
+                {memories.length === 0 ? 'El Armario está vacío' : 'Nada coincide con tu búsqueda'}
+              </p>
+              <p className="text-caption text-muted-foreground">
+                {memories.length === 0
+                  ? 'Cuando archives un recuerdo desde el Inspector, aparecerá aquí sin borrarse.'
+                  : 'Prueba con otra palabra o con el id del recuerdo.'}
+              </p>
+            </div>
           ) : (
-            filtered.map((memory) => (
-              <ArchiveMemoryCard
-                key={memory.id}
-                memory={memory}
-                isUpdating={updatingId === memory.id}
-                onRestore={onRestore}
-                onPin={onPin}
-              />
-            ))
+            <ul className="flex flex-col gap-3" aria-live="polite">
+              {filtered.map((memory) => (
+                <ArchiveMemoryCard
+                  key={memory.id}
+                  memory={memory}
+                  isUpdating={mutatingMemoryId === memory.id}
+                  onRestore={onRestore}
+                  onPin={onPin}
+                />
+              ))}
+            </ul>
           )}
         </div>
-      </ScrollArea>
+      </div>
     </section>
   );
 }
