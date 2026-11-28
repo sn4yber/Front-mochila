@@ -162,7 +162,11 @@ export class MockMochilaRepository implements MochilaRepository {
   private require(id: string): PreparedCorpus {
     const prepared = this.corpora.get(id);
     if (!prepared) {
-      throw new AppError(`No existe el corpus «${id}» en los datos de ejemplo.`, 'CORPUS_NOT_FOUND', 404);
+      throw new AppError(
+        `No encontramos la memoria «${id}» en los datos de ejemplo. Recarga la página para volver a las bases del hackathon.`,
+        'CORPUS_NOT_FOUND',
+        404,
+      );
     }
     return prepared;
   }

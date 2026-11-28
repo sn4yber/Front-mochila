@@ -86,19 +86,19 @@ export function TokenInspectorPanel({
         >
           <TabsList aria-label="Vistas del inspector" className="shrink-0 px-2">
             <TabsTrigger value="packed">
-              <Backpack aria-hidden="true" />
+              <Backpack aria-hidden="true" className="hidden min-[400px]:block" />
               Mochila
             </TabsTrigger>
             <TabsTrigger value="discarded">
-              <PackageX aria-hidden="true" />
+              <PackageX aria-hidden="true" className="hidden min-[400px]:block" />
               Fuera
             </TabsTrigger>
             <TabsTrigger value="compare">
-              <GitCompareArrows aria-hidden="true" />
+              <GitCompareArrows aria-hidden="true" className="hidden min-[400px]:block" />
               Top-K
             </TabsTrigger>
             <TabsTrigger value="graph">
-              <Network aria-hidden="true" />
+              <Network aria-hidden="true" className="hidden min-[400px]:block" />
               Grafo
             </TabsTrigger>
           </TabsList>

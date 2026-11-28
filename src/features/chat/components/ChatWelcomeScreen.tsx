@@ -25,7 +25,7 @@ export function ChatWelcomeScreen({
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex max-w-prose flex-col gap-3">
-        <h2 className="text-heading font-semibold text-balance sm:text-display">Lleva solo lo importante.</h2>
+        <h2 className="text-[clamp(1.75rem,1.4rem+1.6vw,2.5rem)] leading-[1.2] font-semibold text-balance">Lleva solo lo importante.</h2>
         <p className="text-body text-muted-foreground">
           Antes de cada respuesta, la Mochila decide qué recuerdos entran al contexto, cuáles quedan
           fuera y cuáles se archivan sin borrarse. Lo que fijas en el Pasaporte entra siempre.

@@ -42,7 +42,7 @@ export function ChatComposer({
   };
 
   return (
-    <div className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+    <div className="shrink-0 border-t border-border bg-background px-4 pt-3 pb-3 sm:px-6 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <form
         onSubmit={submit}
         className="mx-auto flex max-w-3xl items-end gap-2 rounded-lg border border-input bg-background p-2 transition-[border-color] duration-150 ease-standard focus-within:border-primary"

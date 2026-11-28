@@ -158,6 +158,7 @@
     @apply bg-background text-body text-foreground antialiased;
     font-family: var(--font-sans);
     font-feature-settings: "cv11", "ss01";
+    overflow-wrap: break-word;
   }
   /* Foco visible en todo lo interactivo: 2 px de acento con 2 px de separación. */
   :focus-visible {

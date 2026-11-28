@@ -18,6 +18,7 @@ import {
   type InspectorTab,
 } from '@/features/inspector/components/TokenInspectorPanel';
 import { AppSidebar, type WorkspaceSection } from '@/features/workspace/components/AppSidebar';
+import { MobileTabBar } from '@/features/workspace/components/MobileTabBar';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { BUDGET_PRESETS, useMochila } from '@/hooks/use-mochila';
 import { plural } from '@/lib/format';
@@ -257,6 +258,13 @@ export function MochilaWorkspace({ repository = container.mochilaRepository }: M
               onSetReference={mochila.setReference}
               onGoToChat={() => goTo('chat')}
               onUseExample={() => setSource('example')}
+            />
+          )}
+          {!isLarge && (
+            <MobileTabBar
+              active={section}
+              archivedCount={showRealNotice || mochila.status !== 'ready' ? null : mochila.archived.length}
+              onSelect={goTo}
             />
           )}
         </main>

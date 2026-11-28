@@ -29,7 +29,7 @@ export function SourceToggle({ value, onChange, className }: SourceToggleProps) 
           className={cn(
             'min-h-11 cursor-pointer rounded-sm px-2 text-caption font-semibold transition-colors duration-150 ease-standard',
             value === option.id
-              ? 'bg-primary text-primary-foreground'
+              ? 'bg-primary-soft text-primary'
               : 'text-muted-foreground hover:bg-muted hover:text-foreground',
           )}
         >

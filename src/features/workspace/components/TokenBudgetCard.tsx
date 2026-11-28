@@ -68,7 +68,7 @@ export function TokenBudgetCard({
             className={cn(
               'min-h-11 cursor-pointer rounded-md border text-caption font-semibold tabular transition-colors duration-150 ease-standard disabled:cursor-not-allowed disabled:opacity-50',
               budget === preset
-                ? 'border-primary bg-primary text-primary-foreground'
+                ? 'border-primary bg-primary-soft text-primary'
                 : 'border-border text-muted-foreground hover:border-foreground hover:text-foreground',
             )}
           >
