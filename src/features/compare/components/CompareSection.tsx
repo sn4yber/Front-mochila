@@ -38,7 +38,7 @@ export function CompareSection({
         titleId={titleId}
         subtitle="Misma pregunta, mismos recuerdos, otra forma de elegir"
         onOpenMenu={onOpenMenu}
-        actions={isExample && !showRealNotice ? <SampleStamp className="hidden sm:inline-flex" /> : undefined}
+        actions={isExample && !showRealNotice ? <SampleStamp className="hidden min-h-11 px-3 sm:inline-flex" /> : undefined}
       />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6">

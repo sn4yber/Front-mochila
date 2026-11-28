@@ -9,13 +9,16 @@ function Tabs({ className, ...props }: React.ComponentProps<typeof TabsPrimitive
   );
 }
 
-/** Pestañas subrayadas: la seleccionada lleva texto y línea en el acento. */
+/**
+ * Pestañas como botones: fondo transparente y radio de 8; la seleccionada en azul suave.
+ * Nunca desliza de lado: los íconos aparecen solo cuando el contenedor mide 28 rem o más.
+ */
 function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex w-full items-stretch gap-1 overflow-x-auto border-b border-border text-muted-foreground',
+        '@container grid w-full auto-cols-fr grid-flow-col gap-1 text-muted-foreground',
         className,
       )}
       {...props}
@@ -28,7 +31,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        '-mb-px inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 whitespace-nowrap border-b-2 border-transparent px-3 text-caption font-semibold transition-[color,border-color] duration-150 ease-standard hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=active]:border-primary data-[state=active]:text-primary [&_svg]:size-4',
+        'inline-flex min-h-11 min-w-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md bg-transparent px-2 text-caption font-semibold transition-colors duration-150 ease-standard hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-primary-soft data-[state=active]:text-primary [&_svg]:hidden [&_svg]:size-4 @[28rem]:[&_svg]:block',
         className,
       )}
       {...props}

@@ -1,6 +1,8 @@
-import { Archive, GitCompareArrows, MessageSquare } from 'lucide-react';
+import { Archive, GitCompareArrows, MessageSquare, Moon, Sun } from 'lucide-react';
 
 import { MemoLogo } from '@/components/common/MemoLogo';
+import { Button } from '@/components/ui/button';
+import { useTheme } from '@/hooks/use-theme';
 import type { DataSource } from '@/domain/repositories/mochila.repository';
 import {
   ChatSessionList,
@@ -63,14 +65,28 @@ export function AppSidebar({
   onChangeBudget,
   className,
 }: AppSidebarProps) {
+  const { theme, toggle: toggleTheme } = useTheme();
   return (
     <div className={cn('flex h-full w-full flex-col bg-sidebar text-sidebar-foreground', className)}>
-      <div className="flex items-center gap-3 px-4 pt-4 pb-3 pr-14 lg:pr-4">
+      <div className="flex items-center gap-3 px-4 pt-4 pb-3 pr-14 lg:pr-3">
         <MemoLogo />
-        <div>
+        <div className="min-w-0 flex-1">
           <p className="text-title font-semibold">Memo</p>
           <p className="text-caption text-muted-foreground">Lleva solo lo importante</p>
         </div>
+        <Button
+          variant="outline"
+          size="icon"
+          onClick={toggleTheme}
+          aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
+          title={theme === 'dark' ? 'Modo claro' : 'Modo oscuro'}
+        >
+          {theme === 'dark' ? (
+            <Sun className="size-5" aria-hidden="true" />
+          ) : (
+            <Moon className="size-5" aria-hidden="true" />
+          )}
+        </Button>
       </div>
 
       <div className="px-3 pb-3">

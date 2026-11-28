@@ -52,17 +52,19 @@ export function TokenInspectorPanel({
     >
       <div
         className={cn(
-          'flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-2',
+          'flex min-h-16 shrink-0 items-center gap-3 border-b border-border px-4 py-2',
           reserveCloseSpace && 'pr-14',
         )}
       >
-        <h2 id="inspector-titulo" className="text-body font-semibold">
-          Inspector de la Mochila
-        </h2>
-        {turn && !showRealNotice && (
-          <span className="text-caption text-muted-foreground">Turno {turn.number}</span>
-        )}
-        {isExample && !showRealNotice && <SampleStamp className="ml-auto" />}
+        <div className="min-w-0 flex-1">
+          <h2 id="inspector-titulo" className="truncate text-body font-semibold">
+            Inspector
+          </h2>
+          {turn && !showRealNotice && (
+            <p className="text-caption text-muted-foreground">Turno {turn.number}</p>
+          )}
+        </div>
+        {isExample && !showRealNotice && <SampleStamp className="min-h-11 px-3" />}
       </div>
 
       {showRealNotice ? (
@@ -84,21 +86,21 @@ export function TokenInspectorPanel({
           onValueChange={(value) => onTabChange(value as InspectorTab)}
           className="flex min-h-0 flex-1 flex-col gap-0"
         >
-          <TabsList aria-label="Vistas del inspector" className="shrink-0 px-2">
+          <TabsList aria-label="Vistas del inspector" className="shrink-0 border-b border-border px-3 py-2">
             <TabsTrigger value="packed">
-              <Backpack aria-hidden="true" className="hidden min-[400px]:block" />
+              <Backpack aria-hidden="true" />
               Mochila
             </TabsTrigger>
             <TabsTrigger value="discarded">
-              <PackageX aria-hidden="true" className="hidden min-[400px]:block" />
+              <PackageX aria-hidden="true" />
               Fuera
             </TabsTrigger>
             <TabsTrigger value="compare">
-              <GitCompareArrows aria-hidden="true" className="hidden min-[400px]:block" />
+              <GitCompareArrows aria-hidden="true" />
               Top-K
             </TabsTrigger>
             <TabsTrigger value="graph">
-              <Network aria-hidden="true" className="hidden min-[400px]:block" />
+              <Network aria-hidden="true" />
               Grafo
             </TabsTrigger>
           </TabsList>

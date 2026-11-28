@@ -84,13 +84,13 @@ export function ChatPanel({
           <>
             {/* En 1280 px el inspector ya muestra el sello; aquí solo cuando hay espacio. */}
             {isExample && !showRealNotice && (
-              <SampleStamp className="hidden md:inline-flex xl:hidden 2xl:inline-flex" />
+              <SampleStamp className="hidden min-h-11 px-3 md:inline-flex xl:hidden 2xl:inline-flex" />
             )}
             {turnSelect && <div className="hidden sm:block">{turnSelect}</div>}
             <Button
               variant="outline"
               size="icon"
-              className="xl:size-auto xl:px-3"
+              className="xl:w-auto xl:px-3"
               onClick={onToggleInspector}
               aria-expanded={inspectorOpen}
               aria-controls="inspector"
@@ -110,7 +110,7 @@ export function ChatPanel({
       {turnSelect && (
         <div className="flex items-center gap-3 border-b border-border px-4 py-2 sm:hidden">
           <div className="flex-1">{turnSelect}</div>
-          {isExample && <SampleStamp />}
+          {isExample && <SampleStamp className="min-h-11 px-3" />}
         </div>
       )}
 

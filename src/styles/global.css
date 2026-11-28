@@ -173,6 +173,25 @@
       scroll-behavior: auto;
     }
   }
+  /* Barras de desplazamiento finas, sin flechas y con riel transparente. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--muted-foreground) 45%, transparent) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--muted-foreground) 45%, transparent);
+  }
+  ::-webkit-scrollbar-button {
+    display: none;
+  }
 }
 
 @layer utilities {
