@@ -53,7 +53,7 @@ export function ChatWelcomeScreen({
               >
                 <div>
                   {item.tag && (
-                    <Badge variant="passport" className="mb-2 text-[10px]">
+                    <Badge variant="pinned" className="mb-2">
                       {item.tag}
                     </Badge>
                   )}

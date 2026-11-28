@@ -7,22 +7,40 @@ interface Props {
 }
 
 const {
-  title = 'Front Mochila',
-  description = 'Proyecto Astro con arquitectura SOLID, Tailwind CSS y shadcn/ui',
+  title = 'Memo',
+  description = 'Memo es una capa de memoria para agentes de IA. Lleva solo lo importante.',
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang="es-MX">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <!-- TODO favicon: pendiente hasta que el logo esté listo. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="description" content={description} />
     <meta name="generator" content={Astro.generator} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap"
+    />
+    <script is:inline>
+      // Modo oscuro según el sistema, sin parpadeo al cargar.
+      (function () {
+        var media = window.matchMedia('(prefers-color-scheme: dark)');
+        var apply = function () {
+          document.documentElement.classList.toggle('dark', media.matches);
+        };
+        apply();
+        media.addEventListener('change', apply);
+      })();
+    </script>
     <title>{title}</title>
   </head>
-  <body class="min-h-screen bg-background text-foreground">
+  <body class="min-h-dvh bg-background text-foreground">
     <slot />
   </body>
 </html>

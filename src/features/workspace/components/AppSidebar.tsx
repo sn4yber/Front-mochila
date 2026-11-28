@@ -1,6 +1,6 @@
+import { MemoLogo } from '@/components/common/MemoLogo';
 import {
   Archive,
-  Backpack,
   GitCompareArrows,
   MessageSquare,
   MessageSquarePlus,
@@ -67,19 +67,15 @@ export function AppSidebar({
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-border/80 bg-sidebar text-sidebar-foreground">
       {/* Cabecera de marca */}
-      <div className="flex items-center justify-between px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-xs">
-            <Backpack className="size-4" />
-          </div>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight">MOCHILA</p>
-            <p className="text-[11px] text-muted-foreground">Memoria y Tokens</p>
+      <div className="flex items-center justify-between gap-2 px-4 py-4">
+        <div className="flex items-center gap-3">
+          <MemoLogo />
+          <div>
+            <p className="text-title font-semibold">Memo</p>
+            <p className="text-caption text-muted-foreground">Lleva solo lo importante</p>
           </div>
         </div>
-        <Badge variant={isConnected ? 'packed' : 'muted'} className="text-[10px]">
-          {connectionLabel}
-        </Badge>
+        <Badge variant={isConnected ? 'in' : 'muted'}>{connectionLabel}</Badge>
       </div>
 
       {/* Navegacion principal */}

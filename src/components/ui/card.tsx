@@ -2,12 +2,13 @@ import * as React from 'react';
 
 import { cn } from '@/lib/utils';
 
+/** Tarjeta en la página: borde de 1 px, radio 12, sin sombra (la sombra queda para lo flotante). */
 function Card({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card"
       className={cn(
-        'bg-card text-card-foreground flex flex-col gap-4 rounded-xl border border-border/80 py-4 shadow-2xs',
+        'flex flex-col gap-4 rounded-lg border border-border bg-card py-4 text-card-foreground',
         className,
       )}
       {...props}
@@ -19,7 +20,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-header"
-      className={cn('grid auto-rows-min items-start gap-1.5 px-4', className)}
+      className={cn('grid auto-rows-min items-start gap-1 px-4', className)}
       {...props}
     />
   );
@@ -29,7 +30,7 @@ function CardTitle({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-title"
-      className={cn('leading-none font-semibold tracking-tight', className)}
+      className={cn('text-body font-semibold', className)}
       {...props}
     />
   );
@@ -39,7 +40,7 @@ function CardDescription({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-description"
-      className={cn('text-muted-foreground text-xs', className)}
+      className={cn('text-caption text-muted-foreground', className)}
       {...props}
     />
   );
